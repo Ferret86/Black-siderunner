@@ -126,6 +126,8 @@ func _physics_process(delta: float) -> void:
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
 	_show_ledge()
+	_view.set_rope(state == State.SWING and is_instance_valid(_anchor),
+			_anchor.global_position if is_instance_valid(_anchor) else Vector2.ZERO)
 	_view.update_view(_anim_name(), facing, delta, CLIMB_TIME)
 	queue_redraw()
 
@@ -419,4 +421,4 @@ func _draw() -> void:
 	var rect := Rect2(_collider.position - _shape.size * 0.5, _shape.size)
 	draw_rect(rect, Color(colors[state], 0.35), false, 2.0)      # collision box, state colour
 	if state == State.SWING and is_instance_valid(_anchor):
-		draw_line(Vector2(0, -40), to_local(_anchor.global_position), Color(0.9, 0.8, 0.55), 4.0)
+		draw_line(HeroineView.ROPE_HANDS, to_local(_anchor.global_position), Color(0.9, 0.8, 0.55), 4.0)

@@ -15,6 +15,10 @@ const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pi
 const TURN_SPEED := 14.0
 enum { NO_LEDGE, HANG, CLIMB }
 const HANG_SHIFT := 14.0             # pixels the hanging figure moves up to the wall
+const ROPE_HANDS := Vector2(0.0, -50.0)   # where the hands hold the rope, relative to the body centre
+const LEAN_FOLLOW := 12.0
+const LEAN_SHARE := 0.65              # how much of the rope's slant the body takes on
+const LEAN_MAX := 0.9                 # radians
 const HAND_REACH := 0.06             # metres from the wrist to the palm
 const LEDGE_FOLLOW := 18.0
 const OUTLINE_ENABLED := false       # dark contour line around the figure
@@ -36,6 +40,8 @@ var _sprite: Sprite2D
 var _base_y := 0.0
 var _ledge_mode := NO_LEDGE
 var _corner := Vector2.ZERO
+var _lean := 0.0
+var _lean_target := 0.0
 var _offset := Vector2.ZERO          # extra shift of the figure while on a ledge
 
 
@@ -86,6 +92,14 @@ func set_ledge(mode: int, corner := Vector2.ZERO) -> void:
 	_corner = corner
 
 
+## rope_to: where the rope leads from the hands (global pixels) while swinging.
+func set_rope(swinging: bool, rope_to := Vector2.ZERO) -> void:
+	_lean_target = 0.0
+	if swinging:
+		var hands := (get_parent() as Node2D).global_position + ROPE_HANDS
+		_lean_target = clampf(wrapf((rope_to - hands).angle() + PI * 0.5, -PI, PI) * LEAN_SHARE, -LEAN_MAX, LEAN_MAX)
+
+
 func _hands_height() -> float:
 	var top := 0.0
 	for b in _hand_bones:
@@ -108,7 +122,10 @@ func _follow_ledge(delta: float, facing: int) -> void:
 		target = _corner - (get_parent() as Node2D).global_position - feet
 		follow = 1.0 if _current == "climb" else follow
 	_offset = _offset.lerp(target, follow)
-	position = Vector2(0.0, _base_y) + _offset
+	# on the rope the figure hangs in line with it, turning about her hands
+	_lean = lerp_angle(_lean, _lean_target, clampf(LEAN_FOLLOW * delta, 0.0, 1.0))
+	rotation = _lean
+	position = ROPE_HANDS + (Vector2(0.0, _base_y) + _offset - ROPE_HANDS).rotated(_lean)
 	_recenter()
 
 
