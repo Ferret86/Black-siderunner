@@ -16,9 +16,13 @@ const TURN_SPEED := 14.0
 enum { NO_LEDGE, HANG, CLIMB }
 const HANG_SHIFT := 14.0             # pixels the hanging figure moves up to the wall
 const ROPE_HANDS := Vector2(0.0, -50.0)   # where the hands hold the rope, relative to the body centre
-const LEAN_FOLLOW := 12.0
-const LEAN_SHARE := 0.65              # how much of the rope's slant the body takes on
-const LEAN_MAX := 0.9                 # radians
+const LEAN_SHARE := 0.7               # how much of the rope's slant the body takes on
+const LEAN_SPRING := 90.0
+const LEAN_DAMP := 11.0
+const BODY_FOLLOW := 7.0
+const LEGS_BY_SIDE := -0.9            # legs lead when she is in front of the hook
+const LEGS_BY_SPEED := 0.0006
+const LEAN_MAX := 0.7                 # radians
 const HAND_REACH := 0.06             # metres from the wrist to the palm
 const LEDGE_FOLLOW := 18.0
 const OUTLINE_ENABLED := false       # dark contour line around the figure
@@ -41,7 +45,13 @@ var _base_y := 0.0
 var _ledge_mode := NO_LEDGE
 var _corner := Vector2.ZERO
 var _lean := 0.0
-var _lean_target := 0.0
+var _lean_speed := 0.0
+var _swinging := false
+var _rope_angle := 0.0
+var _swing_speed := 0.0
+var _swing_side := 0.0
+var _legs := 0.0                     # how far the legs swing forward (+) or back (-)
+var _tuck := 0.0                     # how much the knees are pulled up
 var _offset := Vector2.ZERO          # extra shift of the figure while on a ledge
 
 
@@ -93,11 +103,54 @@ func set_ledge(mode: int, corner := Vector2.ZERO) -> void:
 
 
 ## rope_to: where the rope leads from the hands (global pixels) while swinging.
-func set_rope(swinging: bool, rope_to := Vector2.ZERO) -> void:
-	_lean_target = 0.0
+## velocity: how the body moves, in pixels per second.
+func set_rope(swinging: bool, rope_to := Vector2.ZERO, velocity := Vector2.ZERO, facing := 1) -> void:
+	_swinging = swinging
+	_rope_angle = 0.0
+	_swing_speed = 0.0
 	if swinging:
 		var hands := (get_parent() as Node2D).global_position + ROPE_HANDS
-		_lean_target = clampf(wrapf((rope_to - hands).angle() + PI * 0.5, -PI, PI) * LEAN_SHARE, -LEAN_MAX, LEAN_MAX)
+		_rope_angle = wrapf((rope_to - hands).angle() + PI * 0.5, -PI, PI)
+		_swing_speed = velocity.x * facing
+		_swing_side = _rope_angle * facing        # > 0: she hangs behind the hook, < 0: in front of it
+
+
+## The body follows the slant of the rope like a weight on a spring: it lags
+## behind and swings a little past, instead of being glued to the rope.
+func _follow_rope(delta: float) -> void:
+	var target := clampf(_rope_angle * LEAN_SHARE, -LEAN_MAX, LEAN_MAX) if _swinging else 0.0
+	_lean_speed += ((target - _lean) * LEAN_SPRING - _lean_speed * LEAN_DAMP) * delta
+	_lean += _lean_speed * delta
+	var follow := clampf(BODY_FOLLOW * delta, 0.0, 1.0)
+	_legs = lerpf(_legs, clampf(_swing_side * LEGS_BY_SIDE + _swing_speed * LEGS_BY_SPEED, -0.6, 0.6) if _swinging else 0.0, follow)
+	_tuck = lerpf(_tuck, clampf(_swing_side, 0.0, 1.0) if _swinging else 0.0, follow)
+
+
+## Runs after the clip has posed the skeleton: adds the swing of legs and back.
+func _after_pose() -> void:
+	if _skeleton == null or (absf(_legs) < 0.005 and _tuck < 0.005):
+		return
+	# forward swing: one knee comes up, the other leg reaches ahead;
+	# back swing: both legs trail with the knees bent
+	var front := clampf(_legs, 0.0, 1.0)
+	_bend("Spine02", -_legs * 0.15)
+	_bend("Spine01", -_legs * 0.15)
+	_bend("Head", _legs * 0.25)
+	_bend("LeftUpLeg", -_legs * 0.9 - front * 0.6)
+	_bend("RightUpLeg", -_legs * 0.55 + _tuck * 0.2)
+	_bend("LeftLeg", _tuck * 1.4 + front * 1.5)
+	_bend("RightLeg", _tuck * 1.0 + front * 0.2)
+
+
+## Turns a bone about the body's side axis; positive leans back / bends the knee.
+func _bend(bone: String, angle: float) -> void:
+	var b := _skeleton.find_bone(bone)
+	if b < 0:
+		return
+	var g := _skeleton.get_bone_global_pose(b).basis.orthonormalized()
+	var pb := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(b)).basis.orthonormalized()
+	_skeleton.set_bone_pose_rotation(b,
+			(pb.inverse() * (Basis(Vector3.RIGHT, angle) * g)).get_rotation_quaternion())
 
 
 func _hands_height() -> float:
@@ -123,7 +176,7 @@ func _follow_ledge(delta: float, facing: int) -> void:
 		follow = 1.0 if _current == "climb" else follow
 	_offset = _offset.lerp(target, follow)
 	# on the rope the figure hangs in line with it, turning about her hands
-	_lean = lerp_angle(_lean, _lean_target, clampf(LEAN_FOLLOW * delta, 0.0, 1.0))
+	_follow_rope(delta)
 	rotation = _lean
 	position = ROPE_HANDS + (Vector2(0.0, _base_y) + _offset - ROPE_HANDS).rotated(_lean)
 	_recenter()
@@ -182,6 +235,8 @@ func _load_model() -> void:
 		if model.find_children("*", "Skeleton3D", true, false).is_empty():
 			_fit(model)
 		_anim = _find_anim(model)
+		if _anim:
+			_anim.mixer_applied.connect(_after_pose)
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		if not skeletons.is_empty():
 			_skeleton = skeletons[0] as Skeleton3D

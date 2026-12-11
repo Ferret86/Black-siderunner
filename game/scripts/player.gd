@@ -126,8 +126,9 @@ func _physics_process(delta: float) -> void:
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
 	_show_ledge()
-	_view.set_rope(state == State.SWING and is_instance_valid(_anchor),
-			_anchor.global_position if is_instance_valid(_anchor) else Vector2.ZERO)
+	# with the rope hooked but still standing on a platform she just walks
+	var on_rope := state == State.SWING and is_instance_valid(_anchor) and not is_on_floor()
+	_view.set_rope(on_rope, _anchor.global_position if on_rope else Vector2.ZERO, velocity, facing)
 	_view.update_view(_anim_name(), facing, delta, CLIMB_TIME)
 	queue_redraw()
 
@@ -408,7 +409,10 @@ func _anim_name() -> String:
 		State.LEDGE: return "hang"
 		State.CLIMB: return "climb"
 		State.SLIDE: return "slide"
-		_: return "swing"
+		_:
+			if is_on_floor():                        # rope hooked, feet still on a platform
+				return "run" if absf(velocity.x) > 30.0 else "idle"
+			return "swing"
 
 
 # ---------------------------------------------------------------- placeholder look
