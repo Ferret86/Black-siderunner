@@ -8,7 +8,11 @@ extends SceneTree
 ## y = 0 is the top of the ledge, z = 0 the face of the wall.
 
 const OUT := "res://art/heroine/anims/climb.res"
-const LENGTH := 1.85
+const LENGTH := 1.85                               # length of the keyed story below
+## The keys below were timed too fast. The clip plays them stretched:
+## pairs of [clip time, story time].
+const PACE := [[0.0, 0.0], [0.3, 0.24], [1.25, 0.76], [2.4, 1.85]]
+const CLIP_LENGTH := 2.4
 const FPS := 30.0
 const HANG_ORIGIN := Vector3(0.0, -197.75, -9.6)   # where the hanging figure's feet origin sits
 const STAND_Z := 29.5                              # where she stands at the end
@@ -18,6 +22,8 @@ const LEGS := [["LeftUpLeg", "LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg", 
 var sk: Skeleton3D
 var hang := {}      # bone index -> Quaternion (local) in the hanging pose
 var idle := {}
+var hang_ref := {}  # first bone of a limb -> how its bones sit in the bend plane (see _limb_ref)
+var idle_ref := {}
 var hang_hips: Vector3
 var idle_hips: Vector3
 
@@ -34,46 +40,50 @@ func _initialize() -> void:
 	idle_hips = sk.get_bone_pose_position(sk.find_bone("Hips"))
 	var idle_wrists := [_pos("LeftHand"), _pos("RightHand")]
 	var idle_ankles := [_pos("LeftFoot"), _pos("RightFoot")]
+	for chain in ARMS + LEGS:
+		idle_ref[chain[0]] = _limb_ref(chain)
 	var scene := _load(args[0].path_join("hang.glb"))
 	_pose_from(scene, hang, paths)
 	hang_hips = sk.get_bone_pose_position(sk.find_bone("Hips"))
 	var wrists := [_pos("LeftHand") + HANG_ORIGIN, _pos("RightHand") + HANG_ORIGIN]
 	var ankles := [_pos("LeftFoot") + HANG_ORIGIN, _pos("RightFoot") + HANG_ORIGIN]
+	for chain in ARMS + LEGS:
+		hang_ref[chain[0]] = _limb_ref(chain)
 	var end := Vector3(0, 0, STAND_Z)
 
 	# --- the keyed path -------------------------------------------------
 	var h0 := hang_hips + HANG_ORIGIN
 	var hips_keys := [
-		[0.00, h0], [0.12, h0 + Vector3(0, -3, -2)], [0.30, Vector3(h0.x, -62, -15)],
-		[0.46, Vector3(0, -32, -14)], [0.58, Vector3(0, -16, -14)], [0.76, Vector3(0, 6, -13)],
-		[1.10, Vector3(0, 20, -5)], [1.45, Vector3(0, 58, 15)], [LENGTH, idle_hips + end]]
+		[0.00, h0], [0.14, h0 + Vector3(0, -1, -3)], [0.24, h0 + Vector3(0, 4, -3)], [0.34, Vector3(h0.x, -64, -15)],
+		[0.46, Vector3(0, -32, -14)], [0.58, Vector3(0, -16, -14)], [0.76, Vector3(0, 4, -13)],
+		[1.10, Vector3(0, 16, -5)], [1.45, Vector3(0, 58, 15)], [LENGTH, idle_hips + end]]
 	var pitch_keys := [[0.0, 0.0], [0.12, -5.0], [0.46, 4.0], [0.76, 30.0], [1.10, 55.0],
 		[1.45, 35.0], [LENGTH, 0.0]]
 	var hand_keys := []
 	for s in 2:
 		var x: float = wrists[s].x
-		var d := 0.0 if s == 0 else 0.07          # the right hand follows a moment later
-		hand_keys.append([[0.0, wrists[s]], [0.44 + d, wrists[s]],
-			[0.50 + d, Vector3(x, 9, 8)], [0.56 + d, Vector3(x, 4, 20)], [1.12 + d, Vector3(x, 4, 20)],
-			[1.32 + d, Vector3(x, 45, 36)], [LENGTH, idle_wrists[s] + end]])
+		var d := 0.0 if s == 0 else 0.10          # the right hand follows a moment later
+		hand_keys.append([[0.0, wrists[s]], [0.42 + d, wrists[s]],
+			[0.53 + d, Vector3(x, 11, 8)], [0.64 + d, Vector3(x, 5, 20)], [1.10 + d, Vector3(x, 5, 20)],
+			[1.36 + d, Vector3(x, 46, 36)], [LENGTH, idle_wrists[s] + end]])
 	var la: Vector3 = ankles[0]
 	var ra: Vector3 = ankles[1]
 	# the legs hang behind the body while she pulls, then come up one after the other
 	var foot_keys := [
 		[[0.0, la], [0.12, la + Vector3(0, 2, -8)], [0.30, Vector3(la.x, -136, -20)],
 			[0.46, Vector3(la.x, -106, -19)], [0.60, Vector3(la.x, -92, -20)], [0.76, Vector3(la.x, -70, -20)],
-			[1.10, Vector3(la.x, -52, -21)], [1.28, Vector3(la.x, -10, -18)], [1.38, Vector3(la.x, 19, -12)],
-			[1.47, Vector3(la.x, 17, 24)], [1.62, idle_ankles[0] + end + Vector3(0, 2, -5)],
+			[1.10, Vector3(la.x, -52, -21)], [1.28, Vector3(la.x + 6, -10, -18)], [1.38, Vector3(la.x + 8, 19, -10)],
+			[1.47, Vector3(la.x + 4, 17, 24)], [1.62, idle_ankles[0] + end + Vector3(0, 2, -5)],
 			[LENGTH, idle_ankles[0] + end]],
 		[[0.0, ra], [0.12, ra + Vector3(0, 3, -11)], [0.30, Vector3(ra.x, -128, -18)],
 			[0.46, Vector3(ra.x, -100, -21)], [0.60, Vector3(ra.x, -84, -19)], [0.76, Vector3(ra.x, -62, -20)],
-			[0.88, Vector3(ra.x, -30, -19)], [0.98, Vector3(ra.x - 3, 10, -15)], [1.04, Vector3(ra.x - 5, 18, -8)],
-			[1.12, Vector3(ra.x - 6, 14, 4)], [1.62, idle_ankles[1] + end + Vector3(-3, 0, 2)],
+			[0.88, Vector3(ra.x - 10, -34, -20)], [0.97, Vector3(ra.x - 24, -4, -17)], [1.04, Vector3(ra.x - 24, 16, -8)],
+			[1.12, Vector3(ra.x - 8, 14, 4)], [1.62, idle_ankles[1] + end + Vector3(-3, 0, 2)],
 			[LENGTH, idle_ankles[1] + end]]]
 
 	# --- bake -----------------------------------------------------------
 	var out := Animation.new()
-	out.length = LENGTH
+	out.length = CLIP_LENGTH
 	var rot_track := {}
 	for b: int in hang:
 		var t := out.add_track(Animation.TYPE_ROTATION_3D)
@@ -82,20 +92,18 @@ func _initialize() -> void:
 	var hips := sk.find_bone("Hips")
 	var pos_track := out.add_track(Animation.TYPE_POSITION_3D)
 	out.track_set_path(pos_track, paths[hips])
-	var limb := {}                      # limb bones keep their solved pose from frame to frame
+	var limb := {}                      # the bones that are placed by IK
 	for chain in ARMS + LEGS:
 		for i in 2:
 			var b := sk.find_bone(chain[i])
 			limb[b] = hang[b]
-	var steps := int(round(LENGTH * FPS))
+	var steps := int(round(CLIP_LENGTH * FPS))
 	for i in steps + 1:
-		var t := float(i) / FPS
+		var t := _story_time(float(i) / FPS)
 		var to_idle := smoothstep(0.5, LENGTH, t)
 		for b: int in hang:
 			if not limb.has(b):
 				sk.set_bone_pose_rotation(b, (hang[b] as Quaternion).slerp(idle[b], to_idle))
-		for b: int in limb:
-			sk.set_bone_pose_rotation(b, limb[b])
 		sk.set_bone_pose_position(hips, _key(hips_keys, t))
 		var pitch := deg_to_rad(_key(pitch_keys, t))
 		_turn(hips, Quaternion(Vector3.RIGHT, pitch * 0.55))
@@ -103,19 +111,27 @@ func _initialize() -> void:
 			_turn(sk.find_bone(n), Quaternion(Vector3.RIGHT, pitch * 0.15))
 		_turn(sk.find_bone("neck"), Quaternion(Vector3.RIGHT, -pitch * 0.35))
 		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, -pitch * 0.35))
+		var from_hang := smoothstep(0.05, 0.35, t)
+		var to_stand := smoothstep(1.35, LENGTH, t)
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
-			_place(ARMS[s], limb, _key(hand_keys[s], t), Vector3(side * 0.5, -0.6, -0.8),
-					smoothstep(0.46, 0.8, t))
-			_place(LEGS[s], limb, _key(foot_keys[s], t), Vector3(side * 0.2, 0.3, 1.0),   # knees bend forward
-					smoothstep(0.0, 0.3, t))
+			# elbows point back and down; never quite straight, a locked elbow snaps when it bends
+			_place(ARMS[s], _key(hand_keys[s], t), Vector3(side * 0.5, -0.6, -0.8),
+					from_hang, to_stand, smoothstep(0.46, 0.85, t), 0.97)
+			# knees bend forward
+			# ... except while a leg is lifted over the edge: there the foot passes
+			# close to the hip, and the leg swings out to the side with the knee up
+			# (only the right leg; the left follows when the hips are already high)
+			var lifted := 0.0 if s == 0 else smoothstep(0.78, 0.92, t) * (1.0 - smoothstep(1.12, 1.3, t))
+			_place(LEGS[s], _key(foot_keys[s], t), Vector3(side * 0.2, 0.3, 1.0).lerp(Vector3(side * 0.1, 1.0, 0.1), lifted),
+					from_hang, to_stand, smoothstep(0.0, 0.4, t), 0.995)
 		var settle := smoothstep(1.6, LENGTH, t)      # end exactly in the standing pose
 		for b: int in hang:
 			var q := sk.get_bone_pose_rotation(b)
 			if limb.has(b):
 				q = q.slerp(idle[b], settle)
-			out.rotation_track_insert_key(rot_track[b], t, q)
-		out.position_track_insert_key(pos_track, t, sk.get_bone_pose_position(hips))
+			out.rotation_track_insert_key(rot_track[b], float(i) / FPS, q)
+		out.position_track_insert_key(pos_track, float(i) / FPS, sk.get_bone_pose_position(hips))
 	out.loop_mode = Animation.LOOP_NONE
 	out.resource_name = "climb"
 	var err := ResourceSaver.save(out, OUT)
@@ -123,6 +139,13 @@ func _initialize() -> void:
 	idle_scene.free()
 	scene.free()
 	quit()
+
+
+func _story_time(clip_time: float) -> float:
+	for i in range(PACE.size() - 1):
+		if clip_time <= PACE[i + 1][0]:
+			return remap(clip_time, PACE[i][0], PACE[i + 1][0], PACE[i][1], PACE[i + 1][1])
+	return LENGTH
 
 
 func _load(path: String) -> Node:
@@ -201,46 +224,60 @@ func _turn(b: int, q: Quaternion) -> void:
 	sk.set_bone_pose_rotation(b, (pb.inverse() * (Basis(q) * g)).get_rotation_quaternion())
 
 
-func _aim(b: int, child: int, dir: Vector3) -> void:
-	var now := _g(child).origin - _g(b).origin
-	if now.length() < 0.001 or dir.length() < 0.001:
-		return
-	_turn(b, Quaternion(now.normalized(), dir.normalized()))
+## A frame for a limb bone: y along the bone, x across the plane the limb bends in.
+func _frame(normal: Vector3, along: Vector3) -> Basis:
+	var y := along.normalized()
+	var x := (normal - y * normal.dot(y)).normalized()
+	return Basis(x, y, x.cross(y))
 
 
-## Places a limb. Reaching step by step from the hanging pose keeps the start
-## smooth but leaves the limb twisted; reaching from the standing pose has the
-## right twist for the end. standing = 0..1 mixes the two.
-func _place(chain: Array, state: Dictionary, target: Vector3, pole: Vector3, standing: float) -> void:
+## Notes how the two bones of a limb sit relative to the plane it bends in, in the
+## pose the skeleton has now. With this the bones can be put back without twist
+## for any other position of the limb.
+func _limb_ref(chain: Array) -> Dictionary:
 	var a := sk.find_bone(chain[0])
 	var m := sk.find_bone(chain[1])
-	_reach(chain, target, pole)                     # the bones hold last frame's stepwise pose
-	state[a] = sk.get_bone_pose_rotation(a)
-	state[m] = sk.get_bone_pose_rotation(m)
-	if standing <= 0.0:
-		return
-	sk.set_bone_pose_rotation(a, idle[a])
-	sk.set_bone_pose_rotation(m, idle[m])
-	_reach(chain, target, pole)
-	sk.set_bone_pose_rotation(a, (state[a] as Quaternion).slerp(sk.get_bone_pose_rotation(a), standing))
-	sk.set_bone_pose_rotation(m, (state[m] as Quaternion).slerp(sk.get_bone_pose_rotation(m), standing))
-	_reach(chain, target, pole)
+	var pa := _g(a).origin
+	var pm := _g(m).origin
+	var pe := _g(sk.find_bone(chain[2])).origin
+	var dir := (pe - pa).normalized()
+	var side := (pm - pa) - dir * (pm - pa).dot(dir)
+	if side.length() < 0.3:                      # dead straight: no bend to read
+		side = Vector3.BACK - dir * Vector3.BACK.dot(dir)
+	side = side.normalized()
+	var normal := dir.cross(side)
+	return {
+		"a": (_frame(normal, pm - pa).inverse() * _g(a).basis.orthonormalized()).get_rotation_quaternion(),
+		"m": (_frame(normal, pe - pm).inverse() * _g(m).basis.orthonormalized()).get_rotation_quaternion(),
+		"pole": side}
 
 
-## Two-bone IK: the end of the chain goes to target, the middle joint bends towards pole.
-func _reach(chain: Array, target: Vector3, pole: Vector3) -> void:
+## Two-bone IK: the end of the chain goes to target, the middle joint bends towards
+## a pole that starts as in the hanging pose, becomes `pole` and ends as in the
+## standing pose. standing = 0..1: whose twist the bones take.
+func _place(chain: Array, target: Vector3, pole: Vector3, from_hang: float, to_stand: float,
+		standing: float, max_stretch: float) -> void:
 	var a := sk.find_bone(chain[0])
 	var m := sk.find_bone(chain[1])
 	var e := sk.find_bone(chain[2])
+	var h: Dictionary = hang_ref[chain[0]]
+	var st: Dictionary = idle_ref[chain[0]]
+	var bend: Vector3 = (h["pole"] as Vector3).lerp(pole.normalized(), from_hang).lerp(st["pole"], to_stand)
 	var root := _g(a).origin
 	var l1 := (_g(m).origin - root).length()
 	var l2 := (_g(e).origin - _g(m).origin).length()
 	var to := target - root
-	var d := clampf(to.length(), absf(l1 - l2) + 0.5, l1 + l2 - 0.3)
+	var d := clampf(to.length(), absf(l1 - l2) + 0.5, (l1 + l2) * max_stretch)
 	var dir := to.normalized()
 	var along := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
-	var h := sqrt(maxf(l1 * l1 - along * along, 0.0))
-	var side := (pole - dir * pole.dot(dir)).normalized()
-	var joint := root + dir * along + side * h
-	_aim(a, m, joint - root)
-	_aim(m, e, root + dir * d - joint)
+	var height := sqrt(maxf(l1 * l1 - along * along, 0.0))
+	var side := (bend - dir * bend.dot(dir)).normalized()
+	var joint := root + dir * along + side * height
+	var normal := dir.cross(side)
+	_set_global(a, _frame(normal, joint - root) * Basis((h["a"] as Quaternion).slerp(st["a"], standing)))
+	_set_global(m, _frame(normal, root + dir * d - joint) * Basis((h["m"] as Quaternion).slerp(st["m"], standing)))
+
+
+func _set_global(b: int, basis: Basis) -> void:
+	var pb := _g(sk.get_bone_parent(b)).basis.orthonormalized()
+	sk.set_bone_pose_rotation(b, (pb.inverse() * basis).get_rotation_quaternion())

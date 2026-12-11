@@ -32,7 +32,7 @@ const WALL_JUMP := Vector2(520, -820)
 const WALL_JUMP_LOCK := 0.15
 const WALL_COYOTE_TIME := 0.12
 
-const CLIMB_TIME := 1.85
+const CLIMB_TIME := 2.4
 const REGRAB_BLOCK := 0.30
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
