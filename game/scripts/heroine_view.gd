@@ -14,6 +14,7 @@ const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
 const TURN_SPEED := 14.0
 enum { NO_LEDGE, HANG, CLIMB }
+const RUN_PACE := 1.08                # the run clip covers 388 px/s, the game runs at 420
 const HANG_SHIFT := 14.0             # pixels the hanging figure moves up to the wall
 const ROPE_HANDS := Vector2(0.0, -50.0)   # where the hands hold the rope, relative to the body centre
 const LEAN_SHARE := 0.7               # how much of the rope's slant the body takes on
@@ -211,6 +212,8 @@ func _play(anim: String, duration: float) -> void:
 	if not _anim.has_animation("game/" + anim):
 		return
 	var speed := 1.0
+	if anim == "run":
+		speed = RUN_PACE
 	if anim == "climb" and duration > 0.0:
 		speed = _anim.get_animation("game/climb").length / duration
 	if anim == "idle" and was_airborne and _anim.has_animation("game/land"):
