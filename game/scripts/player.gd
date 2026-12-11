@@ -18,6 +18,7 @@ const ACCEL := 3000.0
 const DECEL := 3600.0
 const AIR_ACCEL := 2000.0
 const AIR_DECEL := 900.0
+const AIR_DRAG := 250.0             # slow loss of extra speed from swings and slides
 const JUMP_VELOCITY := -900.0
 const GRAVITY := 2400.0
 const FALL_GRAVITY := 3200.0
@@ -29,6 +30,7 @@ const JUMP_BUFFER := 0.12
 const WALL_SLIDE_SPEED := 220.0
 const WALL_JUMP := Vector2(520, -820)
 const WALL_JUMP_LOCK := 0.15
+const WALL_COYOTE_TIME := 0.12
 
 const CLIMB_TIME := 0.38
 const REGRAB_BLOCK := 0.30
@@ -54,12 +56,18 @@ var _coyote := 0.0
 var _buffer := 0.0
 var _control_lock := 0.0
 var _regrab_block := 0.0
+var _wall_coyote := 0.0
+var _wall_side := 0.0
+var _can_cut_jump := false          # only normal jumps get shorter when the key is released
 var _slide_time := 0.0
 var _climb_t := 0.0
 var _climb_from := Vector2.ZERO
 var _climb_to := Vector2.ZERO
 var _anchor: Node2D
 var _rope_len := 0.0
+var _swing_airborne := false
+var _last_anchor: Node2D
+var _last_anchor_block := 0.0
 
 var _shape := RectangleShape2D.new()
 var _collider := CollisionShape2D.new()
@@ -88,6 +96,9 @@ func respawn(at: Vector2) -> void:
 	global_position = at
 	velocity = Vector2.ZERO
 	_anchor = null
+	_last_anchor = null
+	_wall_coyote = 0.0
+	_buffer = 0.0
 	state = State.AIR
 
 
@@ -96,6 +107,8 @@ func _physics_process(delta: float) -> void:
 	_buffer = maxf(_buffer - delta, 0.0)
 	_control_lock = maxf(_control_lock - delta, 0.0)
 	_regrab_block = maxf(_regrab_block - delta, 0.0)
+	_wall_coyote = maxf(_wall_coyote - delta, 0.0)
+	_last_anchor_block = maxf(_last_anchor_block - delta, 0.0)
 	if Input.is_action_just_pressed("jump"):
 		_buffer = JUMP_BUFFER
 	var dir := signf(Input.get_axis("move_left", "move_right"))
@@ -137,30 +150,39 @@ func _air(delta: float, dir: float) -> void:
 		if dir != 0.0:
 			facing = int(dir)
 		var rate := AIR_ACCEL if dir != 0.0 else AIR_DECEL
+		if dir != 0.0 and dir == signf(velocity.x) and absf(velocity.x) > MAX_SPEED:
+			rate = AIR_DRAG                      # keep momentum when steering along with it
 		velocity.x = move_toward(velocity.x, dir * MAX_SPEED, rate * delta)
 
 	var gravity := GRAVITY if velocity.y < 0.0 else FALL_GRAVITY
 	velocity.y = minf(velocity.y + gravity * delta, MAX_FALL)
-	if Input.is_action_just_released("jump") and velocity.y < 0.0:
+	if _can_cut_jump and Input.is_action_just_released("jump") and velocity.y < 0.0:
 		velocity.y *= JUMP_CUT
+		_can_cut_jump = false
 
 	if _buffer > 0.0 and _coyote > 0.0:
 		_jump()
-	elif is_on_wall_only():
-		var normal := get_wall_normal()
-		if dir != 0.0 and dir == -signf(normal.x):
-			velocity.y = minf(velocity.y, WALL_SLIDE_SPEED)
-		if can_wall_jump and _buffer > 0.0:
-			velocity = Vector2(signf(normal.x) * WALL_JUMP.x, WALL_JUMP.y)
-			facing = int(signf(normal.x))
+	else:
+		if is_on_wall_only():
+			_wall_side = signf(get_wall_normal().x)
+			_wall_coyote = WALL_COYOTE_TIME
+			if dir != 0.0 and dir == -_wall_side:
+				velocity.y = minf(velocity.y, WALL_SLIDE_SPEED)
+		# the wall still counts for a moment after leaving it, so "away + jump" works reliably
+		if can_wall_jump and _buffer > 0.0 and _wall_coyote > 0.0:
+			velocity = Vector2(_wall_side * WALL_JUMP.x, WALL_JUMP.y)
+			_can_cut_jump = false
+			facing = int(_wall_side)
 			_control_lock = WALL_JUMP_LOCK
 			_buffer = 0.0
+			_wall_coyote = 0.0
 
 	if Input.is_action_just_pressed("grapple") and _try_grapple():
 		return
 
 	move_and_slide()
 	if is_on_floor():
+		_wall_coyote = 0.0
 		state = State.GROUND
 	elif velocity.y >= 0.0 and _regrab_block <= 0.0:
 		_try_ledge_grab()
@@ -237,9 +259,14 @@ func _swing(delta: float, dir: float) -> void:
 		if _buffer > 0.0:
 			velocity.y -= SWING_RELEASE_BOOST
 		_buffer = 0.0
+		_last_anchor = _anchor                   # do not re-hook the anchor just released
+		_last_anchor_block = 0.6
+		_can_cut_jump = false
 		_anchor = null
 		state = State.AIR
-	elif is_on_floor():
+	elif not is_on_floor():
+		_swing_airborne = true
+	elif _swing_airborne:                        # landed after a swing: let go
 		_anchor = null
 		state = State.GROUND
 
@@ -247,6 +274,7 @@ func _swing(delta: float, dir: float) -> void:
 # ---------------------------------------------------------------- actions
 func _jump() -> void:
 	velocity.y = JUMP_VELOCITY
+	_can_cut_jump = true
 	_buffer = 0.0
 	_coyote = 0.0
 	state = State.AIR
@@ -328,20 +356,27 @@ func _try_grapple() -> bool:
 	if not can_grapple:
 		return false
 	var best: Node2D = null
-	var best_dist := GRAPPLE_RANGE
+	var best_score := INF
 	for node in get_tree().get_nodes_in_group("grapple_anchor"):
 		var anchor := node as Node2D
 		if anchor == null or anchor.global_position.y > global_position.y - 40.0:
 			continue
+		if anchor == _last_anchor and _last_anchor_block > 0.0:
+			continue
 		var dist := global_position.distance_to(anchor.global_position)
-		if dist < best_dist and _ray(global_position, anchor.global_position).is_empty():
+		if dist > GRAPPLE_RANGE:
+			continue
+		# prefer anchors in the direction the player faces
+		var score := dist * (1.6 if (anchor.global_position.x - global_position.x) * facing < 0.0 else 1.0)
+		if score < best_score and _ray(global_position, anchor.global_position).is_empty():
 			best = anchor
-			best_dist = dist
+			best_score = score
 	if best == null:
 		return false
 	_set_crouched(false)
 	_anchor = best
-	_rope_len = maxf(best_dist, ROPE_MIN)
+	_rope_len = maxf(global_position.distance_to(best.global_position), ROPE_MIN)
+	_swing_airborne = not is_on_floor()
 	state = State.SWING
 	return true
 

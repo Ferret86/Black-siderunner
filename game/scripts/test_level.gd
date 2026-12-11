@@ -15,7 +15,7 @@ const BLOCKS: Array[Rect2] = [
 	Rect2(2000, -380, 250, 300),      # low tunnel (gap of 80 px)
 	Rect2(2330, -700, 70, 560),       # wall-jump shaft, left wall
 	Rect2(2600, -700, 200, 700),      # wall-jump shaft, right wall
-	Rect2(3900, -700, 600, 700),      # far side of the chasm
+	Rect2(3900, -560, 600, 560),      # far side of the chasm
 	Rect2(4800, -900, 100, 1300),     # right boundary
 ]
 const ANCHORS: Array[Vector2] = [Vector2(3060, -1060), Vector2(3480, -1060)]

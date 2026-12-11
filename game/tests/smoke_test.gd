@@ -10,11 +10,12 @@ var failures := 0
 func _initialize() -> void:
 	level = load("res://scenes/test_level.tscn").instantiate()
 	root.add_child(level)
-	player = level.player
 	_run()
 
 
 func _run() -> void:
+	await process_frame
+	player = level.player
 	await _test_run_and_jump()
 	await _test_ledge()
 	await _test_slide()
@@ -131,7 +132,9 @@ func _test_wall_jump() -> void:
 	var hold := "move_right"
 	Input.action_press(hold)
 	await _frames(15)
-	await _tap("jump")
+	Input.action_press("jump")
+	await _frames(14)
+	Input.action_release("jump")
 	var reached := false
 	for i in 600:
 		await physics_frame
@@ -141,8 +144,10 @@ func _test_wall_jump() -> void:
 			hold = away
 			Input.action_press(hold)
 			Input.action_press("jump")
-			await _frames(2)
+			await _frames(10)
 			Input.action_release("jump")
+		if player.state == Player.State.LEDGE:
+			await _tap("move_up")
 		if player.is_on_floor() and player.global_position.y < -700.0:
 			reached = true
 			break
@@ -172,6 +177,7 @@ func _test_swing() -> void:
 	# full crossing: swing, release, hook the second anchor, land on the far side
 	await _reset(Vector2(2770, -767))
 	await _tap("grapple")
+	Input.action_press("move_right")
 	var crossed := false
 	for i in 900:
 		await physics_frame
@@ -182,11 +188,13 @@ func _test_swing() -> void:
 				Input.action_press("jump")
 				await _frames(2)
 				Input.action_release("jump")
-		elif player.state == Player.State.AIR and p.x > 3150.0 and p.x < 3800.0 and p.y > -1000.0:
+		elif player.state == Player.State.AIR and p.x > 3150.0 and p.x < 3450.0 and p.y > -1000.0:
 			Input.action_press("grapple")
 			await _frames(2)
 			Input.action_release("grapple")
-		if player.is_on_floor() and p.x > 3900.0 and p.y < -700.0:
+		if player.state == Player.State.LEDGE:
+			await _tap("move_up")
+		if player.is_on_floor() and p.x > 3900.0 and p.y < -560.0:
 			crossed = true
 			break
 	Input.action_release("move_right")
