@@ -148,12 +148,13 @@ func _initialize() -> void:
 ## back keep running. The body follows the path the game moves it along
 ## (player.gd, STEP_*), so the planted feet stay where they are.
 const STEP_OUT := "res://art/heroine/anims/step.res"
-const STEP_TIME := 0.32
+const STEP_TIME := 0.36
 const STEP_FPS := 60.0
 const PX := 150.0 / 170.0                 # game pixels per centimetre
 const STEP_HEIGHT := 64.0 / PX            # the clip is made for a 64 px step
 const STEP_START := -42.0 / PX            # body centre in front of the step when the stride starts
-const STEP_ADVANCE := 124.0 / PX
+const STEP_ADVANCE := 104.0 / PX
+const STEP_DRAG := 0.6                    # as in player.gd
 const ANKLE := 13.5                       # height of the ankle joint when the foot stands
 
 
@@ -162,31 +163,36 @@ func _make_step(paths: Dictionary) -> void:
 	if run == null:
 		print("step: run.res missing, run tools/extract_anims.gd first")
 		return
-	# start where the left foot is furthest back: it is the one that swings up
-	var rear_t := 0.0
-	var rear_z := 1e9
-	for i in 40:
-		_apply(run, run.length * i / 40.0)
-		var z := _pos("LeftFoot").z
-		if z < rear_z:
-			rear_z = z
-			rear_t = run.length * i / 40.0
+	# The stride ends late in the left foot's stance, the foot a little behind the body,
+	# and covers 0.4 of a run cycle: on the way in the left foot is swinging forward.
+	var end_t := 0.0
+	var best := 1e9
+	for i in 80:
+		_apply(run, run.length * i / 80.0)
+		var f := _pos("LeftFoot")
+		_apply(run, run.length * (i + 1) / 80.0)
+		var moving_back := _pos("LeftFoot").z < f.z
+		var miss := absf(f.z + 20.0) + (0.0 if moving_back else 1000.0)
+		if miss < best:
+			best = miss
+			end_t = run.length * i / 80.0
 	var run_span := run.length * 0.4
+	var rear_t := fposmod(end_t - run_span, run.length)
 	_apply(run, rear_t)
 	var body0 := _step_body(0.0)
 	var l0 := _pos("LeftFoot") + body0
 	var r0 := _pos("RightFoot") + body0
-	_apply(run, fposmod(rear_t + run_span, run.length))
+	_apply(run, end_t)
 	var body1 := _step_body(1.0)
 	var l1 := _pos("LeftFoot") + body1
 	var r1 := _pos("RightFoot") + body1
 	var ground := -STEP_HEIGHT + ANKLE
-	var lead := [[0.0, l0], [0.16, Vector3(l0.x, -30, -34)], [0.30, Vector3(l0.x, ANKLE + 14, 4)],
-		[0.40, Vector3(l0.x, ANKLE, 24)], [0.78, Vector3(l0.x, ANKLE, 24)],
-		[0.90, Vector3(l0.x, ANKLE + 12, l1.z * 0.5 + 12)], [1.0, l1]]
-	var trail := [[0.0, r0], [0.10, Vector3(r0.x, ground, r0.z)], [0.36, Vector3(r0.x, ground + 3, r0.z)],
-		[0.52, Vector3(r0.x, -34, -30)], [0.66, Vector3(r0.x, ANKLE + 16, -6)],
-		[0.84, Vector3(r0.x, ANKLE + 22, r1.z * 0.6)], [1.0, r1]]
+	var plant := l1.z                      # the foot stays where it is set down until the end
+	print("step  left foot in %s  planted at z=%.0f  out %s   right in %s out %s" % [l0, plant, l1, r0, r1])
+	var lead := [[0.0, l0], [0.18, Vector3(l0.x, ANKLE + 16, plant - 30)],
+		[0.32, Vector3(l0.x, ANKLE, plant)], [1.0, Vector3(l1.x, ANKLE, plant)]]
+	# the right foot has pushed off before the step and is dragged up after her
+	var trail := [[0.0, r0], [0.3, Vector3(r0.x, -38, -55)], [0.65, Vector3(r0.x, ANKLE + 12, 0)], [1.0, r1]]
 
 	var out := Animation.new()
 	out.length = STEP_TIME
@@ -204,10 +210,10 @@ func _make_step(paths: Dictionary) -> void:
 		_apply(run, fposmod(rear_t + run_span * u, run.length))
 		var body := _step_body(u)
 		# sink into the lead leg as it takes the weight, lean into the push
-		var load_up := smoothstep(0.1, 0.4, u) * (1.0 - smoothstep(0.5, 0.95, u))
-		sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + Vector3(0, -11.0 * load_up, 4.0 * load_up))
-		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(14.0) * load_up))
-		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, deg_to_rad(-8.0) * load_up))
+		var load_up := smoothstep(0.12, 0.42, u) * (1.0 - smoothstep(0.55, 1.0, u))
+		sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + Vector3(0, -15.0 * load_up, 5.0 * load_up))
+		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(21.0) * load_up))
+		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, deg_to_rad(-12.0) * load_up))
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
 			var target: Vector3 = _key(lead if s == 0 else trail, u) - body
@@ -223,7 +229,9 @@ func _make_step(paths: Dictionary) -> void:
 
 ## Where the body's feet origin is during the stride, relative to the corner of the step.
 func _step_body(u: float) -> Vector3:
-	return Vector3(0.0, -STEP_HEIGHT * (1.0 - smoothstep(0.25, 0.85, u)), STEP_START + STEP_ADVANCE * u)
+	var mean := 1.0 - STEP_DRAG * 0.5
+	var along := (u * mean + STEP_DRAG * 0.5 * sin(TAU * u) / TAU) / mean
+	return Vector3(0.0, -STEP_HEIGHT * (1.0 - smoothstep(0.1, 0.75, u)), STEP_START + STEP_ADVANCE * along)
 
 
 func _apply(a: Animation, t: float) -> void:

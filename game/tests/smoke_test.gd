@@ -93,7 +93,8 @@ func _test_steps() -> void:
 	Input.action_release("move_right")
 	_check(stepped and absf(player.global_position.y + 128.0 + 66.0) < 4.0,
 			"runs up both 64 px steps in stride (pos=%s)" % player.global_position)
-	_check(slowest > Player.MAX_SPEED * 0.85, "keeps her speed on the steps (slowest %.0f px/s)" % slowest)
+	_check(slowest > Player.MAX_SPEED * 0.35 and slowest < Player.MAX_SPEED * 0.6,
+			"labours up the steps without stopping (slowest %.0f px/s)" % slowest)
 
 
 func _test_ledge() -> void:

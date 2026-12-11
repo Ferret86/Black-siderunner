@@ -38,10 +38,11 @@ const CLIMB_TIME := 2.4
 const STEP_MAX := 80.0             # highest step she takes in stride
 const STEP_MIN := 10.0
 const STEP_TRIGGER := 26.0         # gap to the step at which the stride starts
-const STEP_ADVANCE := 124.0        # pixels covered during the stride
-const STEP_SPEED_KEPT := 0.92
+const STEP_ADVANCE := 104.0        # pixels covered during the stride
+const STEP_DRAG := 0.6             # share of her speed lost at the heaviest point of the push
+const STEP_SPEED_KEPT := 0.85      # speed she leaves the step with
 const STEP_SLOWEST := 300.0        # a stride from a slow approach is still done at this speed
-const STEP_CLIP_TIME := 0.32
+const STEP_CLIP_TIME := 0.36
 const REGRAB_BLOCK := 0.30
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
@@ -76,6 +77,7 @@ var _step_t := 0.0
 var _step_time := STEP_CLIP_TIME
 var _step_from := Vector2.ZERO
 var _step_rise := 0.0
+var _step_speed := 0.0
 var _anchor: Node2D
 var _rope_len := 0.0
 var _swing_airborne := false
@@ -173,6 +175,12 @@ func _ground(delta: float, dir: float) -> void:
 
 
 ## Starts the stride up a low step when one is right ahead.
+## Share of the stride's distance covered after the share [param u] of its time.
+static func step_progress(u: float) -> float:
+	var mean := 1.0 - STEP_DRAG * 0.5
+	return (u * mean + STEP_DRAG * 0.5 * sin(TAU * u) / TAU) / mean
+
+
 func _try_step(dir: float) -> bool:
 	var feet := global_position.y + SIZE.y * 0.5
 	var front := global_position + Vector2(dir * SIZE.x * 0.5, SIZE.y * 0.5 - 6.0)
@@ -195,7 +203,8 @@ func _try_step(dir: float) -> bool:
 	facing = int(dir)
 	_step_from = global_position
 	_step_rise = rise + 1.0
-	_step_time = STEP_ADVANCE / maxf(absf(velocity.x) * STEP_SPEED_KEPT, STEP_SLOWEST)
+	_step_speed = maxf(absf(velocity.x), STEP_SLOWEST)
+	_step_time = STEP_ADVANCE / (_step_speed * (1.0 - STEP_DRAG * 0.5))
 	_step_t = 0.0
 	state = State.STEP
 	return true
@@ -203,9 +212,13 @@ func _try_step(dir: float) -> bool:
 
 func _step(delta: float) -> void:
 	_step_t = minf(_step_t + delta / _step_time, 1.0)
-	global_position = _step_from + Vector2(facing * STEP_ADVANCE * _step_t,
-			-_step_rise * smoothstep(0.25, 0.85, _step_t))
-	velocity = Vector2(facing * STEP_ADVANCE / _step_time, 0.0)
+	global_position = _step_from + Vector2(facing * STEP_ADVANCE * step_progress(_step_t),
+			-_step_rise * smoothstep(0.1, 0.75, _step_t))
+	# she enters at full speed, is slowest while she presses herself up, and picks up again
+	var pace := 1.0 - STEP_DRAG * 0.5 + STEP_DRAG * 0.5 * cos(TAU * _step_t)
+	velocity = Vector2(facing * _step_speed * pace, 0.0)
+	if _step_t >= 1.0:
+		velocity.x = facing * _step_speed * STEP_SPEED_KEPT
 	if _step_t >= 1.0:
 		state = State.GROUND
 
