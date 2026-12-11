@@ -5,6 +5,9 @@ extends Node2D
 ## Uses res://art/heroine/heroine.glb when present, otherwise a stand-in figure.
 
 const MODEL_PATH := "res://art/heroine/heroine.glb"
+const ANIM_DIR := "res://art/heroine/anims"
+## animation files: name used in the game -> file in ANIM_DIR
+const ANIM_FILES := {"idle": "idle.glb", "run": "run.glb"}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
@@ -81,9 +84,10 @@ func update_view(anim: String, facing: int, delta: float) -> void:
 		return
 	_current = anim
 	for candidate: String in ANIMS.get(anim, []):
-		if _anim.has_animation(candidate):
-			_anim.play(candidate, 0.15)
-			return
+		for full: String in ["game/" + candidate, candidate]:
+			if _anim.has_animation(full):
+				_anim.play(full, 0.15)
+				return
 
 
 func _load_model() -> void:
@@ -99,10 +103,46 @@ func _load_model() -> void:
 		if model.find_children("*", "Skeleton3D", true, false).is_empty():
 			_fit(model)
 		_anim = _find_anim(model)
+		_load_anims()
 	else:
 		model = _stand_in()
 		_pivot.add_child(model)
 	_apply_toon(model)
+
+
+## Copies the clips from the separate animation files into the model's player.
+func _load_anims() -> void:
+	if _anim == null:
+		return
+	var lib := AnimationLibrary.new()
+	for anim_name: String in ANIM_FILES:
+		var path: String = ANIM_DIR + "/" + ANIM_FILES[anim_name]
+		if not ResourceLoader.exists(path):
+			continue
+		var scene := (load(path) as PackedScene).instantiate()
+		var player := _find_anim(scene)
+		if player:
+			for clip_name in player.get_animation_list():
+				var clip := player.get_animation(clip_name).duplicate() as Animation
+				clip.loop_mode = Animation.LOOP_LINEAR
+				_keep_in_place(clip)
+				lib.add_animation(anim_name, clip)
+				break
+		scene.free()
+	_anim.add_animation_library("game", lib)
+
+
+## Removes forward travel from a clip so the game code alone moves the figure.
+func _keep_in_place(clip: Animation) -> void:
+	for t in clip.get_track_count():
+		if clip.track_get_type(t) != Animation.TYPE_POSITION_3D:
+			continue
+		if not String(clip.track_get_path(t)).ends_with(":Hips"):
+			continue
+		var first: Vector3 = clip.track_get_key_value(t, 0)
+		for k in clip.track_get_key_count(t):
+			var v: Vector3 = clip.track_get_key_value(t, k)
+			clip.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))
 
 
 ## Scales the model to MODEL_HEIGHT and puts its feet on the ground.
