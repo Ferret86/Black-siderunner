@@ -2,16 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chymc3ffe70he"
-path="res://.godot/imported/pony2.png-b8fdd3e9a726a0492d4018919ba0ad99.ctex"
+uid="uid://m37xdqsyxfhh"
+path="res://.godot/imported/heroine_Image_0.jpg-bfb6f96b3fbb6888eb3a616d60d8feb1.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "3a2b9c5aeeb1fdaaa7b520c77574c558"
 }
 
 [deps]
 
-source_file="res://art/heroine/pony2.png"
-dest_files=["res://.godot/imported/pony2.png-b8fdd3e9a726a0492d4018919ba0ad99.ctex"]
+source_file="res://art/heroine/heroine_Image_0.jpg"
+dest_files=["res://.godot/imported/heroine_Image_0.jpg-bfb6f96b3fbb6888eb3a616d60d8feb1.ctex"]
 
 [params]
 
@@ -24,7 +27,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

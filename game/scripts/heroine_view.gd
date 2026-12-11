@@ -95,7 +95,9 @@ func _load_model() -> void:
 	if model:
 		has_model = true
 		_pivot.add_child(model)
-		_fit(model)
+		# rigged models come in metres with the feet at the origin; only fit static ones
+		if model.find_children("*", "Skeleton3D", true, false).is_empty():
+			_fit(model)
 		_anim = _find_anim(model)
 	else:
 		model = _stand_in()

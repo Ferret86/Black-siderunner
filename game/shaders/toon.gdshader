@@ -10,8 +10,6 @@ uniform float shadow_edge : hint_range(-1.0, 1.0) = 0.05;
 uniform float shadow_soft : hint_range(0.001, 0.5) = 0.03;
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.25;
 
-varying vec3 base_col;
-
 void fragment() {
 	vec4 c = albedo;
 	if (use_texture) {
@@ -22,9 +20,9 @@ void fragment() {
 }
 
 void light() {
+	// DIFFUSE_LIGHT is multiplied by ALBEDO by the engine afterwards.
 	float ndl = dot(NORMAL, LIGHT);
 	float lit = smoothstep(shadow_edge - shadow_soft, shadow_edge + shadow_soft, ndl) * ATTENUATION;
-	vec3 col = mix(ALBEDO * shadow_tint, ALBEDO, lit);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0) * rim_strength * lit;
-	DIFFUSE_LIGHT += (col + rim) * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += (mix(shadow_tint, vec3(1.0), lit) + rim) * LIGHT_COLOR / PI;
 }
