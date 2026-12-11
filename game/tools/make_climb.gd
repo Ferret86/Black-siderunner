@@ -105,12 +105,10 @@ func _initialize() -> void:
 		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, -pitch * 0.35))
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
-			_reach(ARMS[s], _key(hand_keys[s], t), Vector3(side * 0.5, -0.6, -0.8))
-			_reach(LEGS[s], _key(foot_keys[s], t), Vector3(side * 0.2, 0.3, 1.0))   # knees bend forward
-		for b: int in limb:
-			limb[b] = sk.get_bone_pose_rotation(b)
-		if OS.has_environment("CLIMB_DEBUG") and i % 3 == 0:
-			print("%.2f hips %s | LH %s->%s | RF %s->%s knee %s" % [t, _pos("Hips").snappedf(1), _key(hand_keys[0], t).snappedf(1), _pos("LeftHand").snappedf(1), _key(foot_keys[1], t).snappedf(1), _pos("RightFoot").snappedf(1), _pos("RightLeg").snappedf(1)])
+			_place(ARMS[s], limb, _key(hand_keys[s], t), Vector3(side * 0.5, -0.6, -0.8),
+					smoothstep(0.46, 0.8, t))
+			_place(LEGS[s], limb, _key(foot_keys[s], t), Vector3(side * 0.2, 0.3, 1.0),   # knees bend forward
+					smoothstep(0.0, 0.3, t))
 		var settle := smoothstep(1.6, LENGTH, t)      # end exactly in the standing pose
 		for b: int in hang:
 			var q := sk.get_bone_pose_rotation(b)
@@ -208,6 +206,25 @@ func _aim(b: int, child: int, dir: Vector3) -> void:
 	if now.length() < 0.001 or dir.length() < 0.001:
 		return
 	_turn(b, Quaternion(now.normalized(), dir.normalized()))
+
+
+## Places a limb. Reaching step by step from the hanging pose keeps the start
+## smooth but leaves the limb twisted; reaching from the standing pose has the
+## right twist for the end. standing = 0..1 mixes the two.
+func _place(chain: Array, state: Dictionary, target: Vector3, pole: Vector3, standing: float) -> void:
+	var a := sk.find_bone(chain[0])
+	var m := sk.find_bone(chain[1])
+	_reach(chain, target, pole)                     # the bones hold last frame's stepwise pose
+	state[a] = sk.get_bone_pose_rotation(a)
+	state[m] = sk.get_bone_pose_rotation(m)
+	if standing <= 0.0:
+		return
+	sk.set_bone_pose_rotation(a, idle[a])
+	sk.set_bone_pose_rotation(m, idle[m])
+	_reach(chain, target, pole)
+	sk.set_bone_pose_rotation(a, (state[a] as Quaternion).slerp(sk.get_bone_pose_rotation(a), standing))
+	sk.set_bone_pose_rotation(m, (state[m] as Quaternion).slerp(sk.get_bone_pose_rotation(m), standing))
+	_reach(chain, target, pole)
 
 
 ## Two-bone IK: the end of the chain goes to target, the middle joint bends towards pole.
