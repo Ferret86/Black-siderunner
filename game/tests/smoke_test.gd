@@ -17,6 +17,7 @@ func _run() -> void:
 	await process_frame
 	player = level.player
 	await _test_run_and_jump()
+	await _test_steps()
 	await _test_ledge()
 	await _test_slide()
 	await _test_wall_jump()
@@ -76,6 +77,23 @@ func _test_run_and_jump() -> void:
 		await physics_frame
 		top = minf(top, player.global_position.y)
 	_check(start_y - top < 110.0, "short tap gives a lower jump (%.0f px)" % (start_y - top))
+
+
+func _test_steps() -> void:
+	await _reset(Vector2(300, -67))
+	Input.action_press("move_right")
+	var slowest := 9999.0
+	var stepped := false
+	for i in 80:
+		await physics_frame
+		if player.state == Player.State.STEP:
+			stepped = true
+		if i > 10 and player.global_position.x < 880.0:
+			slowest = minf(slowest, player.velocity.x)
+	Input.action_release("move_right")
+	_check(stepped and absf(player.global_position.y + 128.0 + 66.0) < 4.0,
+			"runs up both 64 px steps in stride (pos=%s)" % player.global_position)
+	_check(slowest > Player.MAX_SPEED * 0.85, "keeps her speed on the steps (slowest %.0f px/s)" % slowest)
 
 
 func _test_ledge() -> void:

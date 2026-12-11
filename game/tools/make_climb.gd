@@ -136,9 +136,105 @@ func _initialize() -> void:
 	out.resource_name = "climb"
 	var err := ResourceSaver.save(out, OUT)
 	print("climb  %.2fs  %s" % [out.length, "ok" if err == OK else "FAILED"])
+	_make_step(paths)
 	idle_scene.free()
 	scene.free()
 	quit()
+
+
+# ------------------------------------------------------------------ step
+## The stride up a low step, taken at a run: the lead foot is set high onto the
+## step, the body is pushed up over it, the other leg swings through. Arms and
+## back keep running. The body follows the path the game moves it along
+## (player.gd, STEP_*), so the planted feet stay where they are.
+const STEP_OUT := "res://art/heroine/anims/step.res"
+const STEP_TIME := 0.32
+const STEP_FPS := 60.0
+const PX := 150.0 / 170.0                 # game pixels per centimetre
+const STEP_HEIGHT := 64.0 / PX            # the clip is made for a 64 px step
+const STEP_START := -42.0 / PX            # body centre in front of the step when the stride starts
+const STEP_ADVANCE := 124.0 / PX
+const ANKLE := 13.5                       # height of the ankle joint when the foot stands
+
+
+func _make_step(paths: Dictionary) -> void:
+	var run := load("res://art/heroine/anims/run.res") as Animation
+	if run == null:
+		print("step: run.res missing, run tools/extract_anims.gd first")
+		return
+	# start where the left foot is furthest back: it is the one that swings up
+	var rear_t := 0.0
+	var rear_z := 1e9
+	for i in 40:
+		_apply(run, run.length * i / 40.0)
+		var z := _pos("LeftFoot").z
+		if z < rear_z:
+			rear_z = z
+			rear_t = run.length * i / 40.0
+	var run_span := run.length * 0.4
+	_apply(run, rear_t)
+	var body0 := _step_body(0.0)
+	var l0 := _pos("LeftFoot") + body0
+	var r0 := _pos("RightFoot") + body0
+	_apply(run, fposmod(rear_t + run_span, run.length))
+	var body1 := _step_body(1.0)
+	var l1 := _pos("LeftFoot") + body1
+	var r1 := _pos("RightFoot") + body1
+	var ground := -STEP_HEIGHT + ANKLE
+	var lead := [[0.0, l0], [0.16, Vector3(l0.x, -30, -34)], [0.30, Vector3(l0.x, ANKLE + 14, 4)],
+		[0.40, Vector3(l0.x, ANKLE, 24)], [0.78, Vector3(l0.x, ANKLE, 24)],
+		[0.90, Vector3(l0.x, ANKLE + 12, l1.z * 0.5 + 12)], [1.0, l1]]
+	var trail := [[0.0, r0], [0.10, Vector3(r0.x, ground, r0.z)], [0.36, Vector3(r0.x, ground + 3, r0.z)],
+		[0.52, Vector3(r0.x, -34, -30)], [0.66, Vector3(r0.x, ANKLE + 16, -6)],
+		[0.84, Vector3(r0.x, ANKLE + 22, r1.z * 0.6)], [1.0, r1]]
+
+	var out := Animation.new()
+	out.length = STEP_TIME
+	var rot_track := {}
+	for b: int in paths:
+		var t := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(t, paths[b])
+		rot_track[b] = t
+	var hips := sk.find_bone("Hips")
+	var pos_track := out.add_track(Animation.TYPE_POSITION_3D)
+	out.track_set_path(pos_track, paths[hips])
+	var steps := int(round(STEP_TIME * STEP_FPS))
+	for i in steps + 1:
+		var u := float(i) / steps
+		_apply(run, fposmod(rear_t + run_span * u, run.length))
+		var body := _step_body(u)
+		# sink into the lead leg as it takes the weight, lean into the push
+		var load_up := smoothstep(0.1, 0.4, u) * (1.0 - smoothstep(0.5, 0.95, u))
+		sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + Vector3(0, -11.0 * load_up, 4.0 * load_up))
+		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(14.0) * load_up))
+		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, deg_to_rad(-8.0) * load_up))
+		for s in 2:
+			var side := 1.0 if s == 0 else -1.0
+			var target: Vector3 = _key(lead if s == 0 else trail, u) - body
+			_place(LEGS[s], target, Vector3(side * 0.15, 0.8, 1.0), 1.0, 0.0, 1.0, 0.995)
+		for b: int in paths:
+			out.rotation_track_insert_key(rot_track[b], u * STEP_TIME, sk.get_bone_pose_rotation(b))
+		out.position_track_insert_key(pos_track, u * STEP_TIME, sk.get_bone_pose_position(hips))
+	out.loop_mode = Animation.LOOP_NONE
+	out.resource_name = "step"
+	var err := ResourceSaver.save(out, STEP_OUT)
+	print("step  %.2fs  %s" % [out.length, "ok" if err == OK else "FAILED"])
+
+
+## Where the body's feet origin is during the stride, relative to the corner of the step.
+func _step_body(u: float) -> Vector3:
+	return Vector3(0.0, -STEP_HEIGHT * (1.0 - smoothstep(0.25, 0.85, u)), STEP_START + STEP_ADVANCE * u)
+
+
+func _apply(a: Animation, t: float) -> void:
+	for tr in a.get_track_count():
+		var b := sk.find_bone(String(a.track_get_path(tr)).get_slice(":", 1))
+		if b < 0:
+			continue
+		if a.track_get_type(tr) == Animation.TYPE_ROTATION_3D:
+			sk.set_bone_pose_rotation(b, a.rotation_track_interpolate(tr, t))
+		elif a.track_get_type(tr) == Animation.TYPE_POSITION_3D:
+			sk.set_bone_pose_position(b, a.position_track_interpolate(tr, t))
 
 
 func _story_time(clip_time: float) -> float:

@@ -3,7 +3,7 @@ extends CharacterBody2D
 ## Movement prototype for the heroine: run, jump, ledge grab, wall jump, slide, grapple swing.
 ## Drawn as a grey box until the real character rig exists.
 
-enum State { GROUND, AIR, LEDGE, CLIMB, SLIDE, SWING }
+enum State { GROUND, AIR, LEDGE, CLIMB, SLIDE, SWING, STEP }
 
 # Abilities can be switched off so levels can unlock them one by one.
 @export var can_wall_jump := true
@@ -33,6 +33,15 @@ const WALL_JUMP_LOCK := 0.15
 const WALL_COYOTE_TIME := 0.12
 
 const CLIMB_TIME := 2.4
+# Running up a low step in one big stride. The step clip (tools/make_climb.gd) is
+# built for exactly this path, so these numbers must match the ones there.
+const STEP_MAX := 80.0             # highest step she takes in stride
+const STEP_MIN := 10.0
+const STEP_TRIGGER := 26.0         # gap to the step at which the stride starts
+const STEP_ADVANCE := 124.0        # pixels covered during the stride
+const STEP_SPEED_KEPT := 0.92
+const STEP_SLOWEST := 300.0        # a stride from a slow approach is still done at this speed
+const STEP_CLIP_TIME := 0.32
 const REGRAB_BLOCK := 0.30
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
@@ -63,6 +72,10 @@ var _slide_time := 0.0
 var _climb_t := 0.0
 var _climb_from := Vector2.ZERO
 var _climb_to := Vector2.ZERO
+var _step_t := 0.0
+var _step_time := STEP_CLIP_TIME
+var _step_from := Vector2.ZERO
+var _step_rise := 0.0
 var _anchor: Node2D
 var _rope_len := 0.0
 var _swing_airborne := false
@@ -123,6 +136,7 @@ func _physics_process(delta: float) -> void:
 		State.AIR: _air(delta, dir)
 		State.LEDGE: _ledge()
 		State.CLIMB: _climb(delta)
+		State.STEP: _step(delta)
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
 	_show_ledge()
@@ -130,7 +144,7 @@ func _physics_process(delta: float) -> void:
 	# with the rope hooked but still standing on a platform she just walks
 	var on_rope := state == State.SWING and is_instance_valid(_anchor) and not is_on_floor()
 	_view.set_rope(on_rope, _anchor.global_position if on_rope else Vector2.ZERO, velocity, facing)
-	_view.update_view(_anim_name(), facing, delta, CLIMB_TIME)
+	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
 	queue_redraw()
 
 
@@ -150,10 +164,50 @@ func _ground(delta: float, dir: float) -> void:
 	elif Input.is_action_just_pressed("grapple") and _try_grapple():
 		return
 
+	if dir != 0.0 and _try_step(dir):
+		return
 	move_and_slide()
 	if state == State.GROUND and not is_on_floor():
 		state = State.AIR
 		_coyote = COYOTE_TIME
+
+
+## Starts the stride up a low step when one is right ahead.
+func _try_step(dir: float) -> bool:
+	var feet := global_position.y + SIZE.y * 0.5
+	var front := global_position + Vector2(dir * SIZE.x * 0.5, SIZE.y * 0.5 - 6.0)
+	var wall := _ray(front, front + Vector2(dir * STEP_TRIGGER, 0.0))
+	if wall.is_empty():
+		return false
+	var above := Vector2(wall.position.x + dir * 8.0, feet - STEP_MAX - 6.0)
+	if not _ray(Vector2(front.x, above.y), above).is_empty():
+		return false                             # a wall, not a step
+	var top := _ray(above, Vector2(above.x, feet))
+	if top.is_empty():
+		return false
+	var rise: float = feet - top.position.y
+	if rise < STEP_MIN or rise > STEP_MAX:
+		return false
+	var end := global_position + Vector2(dir * STEP_ADVANCE, -rise - 1.0)
+	if not _is_free(end, SIZE - Vector2(4, 4)) \
+			or not _is_free(global_position + Vector2(0.0, -rise - 1.0), SIZE - Vector2(4, 4)):
+		return false
+	facing = int(dir)
+	_step_from = global_position
+	_step_rise = rise + 1.0
+	_step_time = STEP_ADVANCE / maxf(absf(velocity.x) * STEP_SPEED_KEPT, STEP_SLOWEST)
+	_step_t = 0.0
+	state = State.STEP
+	return true
+
+
+func _step(delta: float) -> void:
+	_step_t = minf(_step_t + delta / _step_time, 1.0)
+	global_position = _step_from + Vector2(facing * STEP_ADVANCE * _step_t,
+			-_step_rise * smoothstep(0.25, 0.85, _step_t))
+	velocity = Vector2(facing * STEP_ADVANCE / _step_time, 0.0)
+	if _step_t >= 1.0:
+		state = State.GROUND
 
 
 func _air(delta: float, dir: float) -> void:
@@ -410,6 +464,7 @@ func _anim_name() -> String:
 		State.LEDGE: return "hang"
 		State.CLIMB: return "climb"
 		State.SLIDE: return "slide"
+		State.STEP: return "step"
 		_:
 			if is_on_floor():                        # rope hooked, feet still on a platform
 				return "run" if absf(velocity.x) > 30.0 else "idle"
@@ -422,6 +477,7 @@ func _draw() -> void:
 		State.GROUND: Color(0.78, 0.8, 0.84), State.AIR: Color(0.62, 0.72, 0.9),
 		State.LEDGE: Color(0.95, 0.8, 0.45), State.CLIMB: Color(0.95, 0.8, 0.45),
 		State.SLIDE: Color(0.6, 0.88, 0.66), State.SWING: Color(0.93, 0.56, 0.5),
+		State.STEP: Color(0.78, 0.8, 0.84),
 	}
 	var rect := Rect2(_collider.position - _shape.size * 0.5, _shape.size)
 	draw_rect(rect, Color(colors[state], 0.35), false, 2.0)      # collision box, state colour

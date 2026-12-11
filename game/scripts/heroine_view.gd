@@ -7,8 +7,8 @@ extends Node2D
 const MODEL_PATH := "res://art/heroine/heroine.glb"
 const ANIM_DIR := "res://art/heroine/anims"
 ## clips made by tools/extract_anims.gd
-const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "slide", "swing", "ladder"]
-const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0}
+const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "step", "slide", "swing", "ladder"]
+const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0, "step": 0.07}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
@@ -247,8 +247,8 @@ func _play(anim: String, duration: float) -> void:
 	if not _anim.has_animation("game/" + anim):
 		return
 	var speed := 1.0
-	if anim == "climb" and duration > 0.0:
-		speed = _anim.get_animation("game/climb").length / duration
+	if (anim == "climb" or anim == "step") and duration > 0.0:
+		speed = _anim.get_animation("game/" + anim).length / duration
 	if anim == "idle" and was_airborne and _anim.has_animation("game/land"):
 		_anim.play("game/land", BLEND["land"])
 		_anim.queue("game/idle")
