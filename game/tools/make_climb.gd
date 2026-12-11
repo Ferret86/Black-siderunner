@@ -8,7 +8,7 @@ extends SceneTree
 ## y = 0 is the top of the ledge, z = 0 the face of the wall.
 
 const OUT := "res://art/heroine/anims/climb.res"
-const LENGTH := 1.25
+const LENGTH := 1.85
 const FPS := 30.0
 const HANG_ORIGIN := Vector3(0.0, -197.75, -9.6)   # where the hanging figure's feet origin sits
 const STAND_Z := 29.5                              # where she stands at the end
@@ -45,28 +45,31 @@ func _initialize() -> void:
 	var h0 := hang_hips + HANG_ORIGIN
 	var hips_keys := [
 		[0.00, h0], [0.12, h0 + Vector3(0, -3, -2)], [0.30, Vector3(h0.x, -62, -15)],
-		[0.46, Vector3(0, -32, -14)], [0.58, Vector3(0, -16, -14)], [0.74, Vector3(0, 6, -13)],
-		[0.90, Vector3(0, 22, -4)], [1.06, Vector3(0, 60, 16)], [LENGTH, idle_hips + end]]
-	var pitch_keys := [[0.0, 0.0], [0.12, -5.0], [0.46, 4.0], [0.74, 30.0], [0.90, 58.0],
-		[1.06, 32.0], [LENGTH, 0.0]]
+		[0.46, Vector3(0, -32, -14)], [0.58, Vector3(0, -16, -14)], [0.76, Vector3(0, 6, -13)],
+		[1.10, Vector3(0, 20, -5)], [1.45, Vector3(0, 58, 15)], [LENGTH, idle_hips + end]]
+	var pitch_keys := [[0.0, 0.0], [0.12, -5.0], [0.46, 4.0], [0.76, 30.0], [1.10, 55.0],
+		[1.45, 35.0], [LENGTH, 0.0]]
 	var hand_keys := []
 	for s in 2:
 		var x: float = wrists[s].x
-		var d := 0.0 if s == 0 else 0.07          # the right hand changes grip a moment later
+		var d := 0.0 if s == 0 else 0.07          # the right hand follows a moment later
 		hand_keys.append([[0.0, wrists[s]], [0.44 + d, wrists[s]],
-			[0.50 + d, Vector3(x, 9, 8)], [0.56 + d, Vector3(x, 4, 20)], [0.92 + d, Vector3(x, 4, 20)],
-			[1.02 + d, Vector3(x, 40, 34)], [LENGTH, idle_wrists[s] + end]])
+			[0.50 + d, Vector3(x, 9, 8)], [0.56 + d, Vector3(x, 4, 20)], [1.12 + d, Vector3(x, 4, 20)],
+			[1.32 + d, Vector3(x, 45, 36)], [LENGTH, idle_wrists[s] + end]])
 	var la: Vector3 = ankles[0]
 	var ra: Vector3 = ankles[1]
+	# the legs hang behind the body while she pulls, then come up one after the other
 	var foot_keys := [
-		[[0.0, la], [0.12, la + Vector3(0, 2, -9)], [0.30, Vector3(la.x, -128, -12)],
-			[0.46, Vector3(la.x, -98, -12)], [0.60, Vector3(la.x, -84, -13)], [0.74, Vector3(la.x, -70, -16)],
-			[0.90, Vector3(la.x, -48, -18)], [1.00, Vector3(la.x, 18, -13)], [1.08, Vector3(la.x, 19, 22)],
-			[1.17, idle_ankles[0] + end + Vector3(0, 3, -6)], [LENGTH, idle_ankles[0] + end]],
-		[[0.0, ra], [0.12, ra + Vector3(0, 3, -12)], [0.30, Vector3(ra.x, -112, -12)],
-			[0.46, Vector3(ra.x, -84, -12)], [0.60, Vector3(ra.x, -64, -14)], [0.74, Vector3(ra.x, -40, -17)],
-			[0.82, Vector3(ra.x - 12, 17, -13)], [0.90, Vector3(ra.x - 6, 14, 4)],
-			[1.08, idle_ankles[1] + end + Vector3(-3, 0, 2)], [LENGTH, idle_ankles[1] + end]]]
+		[[0.0, la], [0.12, la + Vector3(0, 2, -8)], [0.30, Vector3(la.x, -136, -20)],
+			[0.46, Vector3(la.x, -106, -19)], [0.60, Vector3(la.x, -92, -20)], [0.76, Vector3(la.x, -70, -20)],
+			[1.10, Vector3(la.x, -52, -21)], [1.28, Vector3(la.x, -10, -18)], [1.38, Vector3(la.x, 19, -12)],
+			[1.47, Vector3(la.x, 17, 24)], [1.62, idle_ankles[0] + end + Vector3(0, 2, -5)],
+			[LENGTH, idle_ankles[0] + end]],
+		[[0.0, ra], [0.12, ra + Vector3(0, 3, -11)], [0.30, Vector3(ra.x, -128, -18)],
+			[0.46, Vector3(ra.x, -100, -21)], [0.60, Vector3(ra.x, -84, -19)], [0.76, Vector3(ra.x, -62, -20)],
+			[0.88, Vector3(ra.x, -30, -19)], [0.98, Vector3(ra.x - 3, 10, -15)], [1.04, Vector3(ra.x - 5, 18, -8)],
+			[1.12, Vector3(ra.x - 6, 14, 4)], [1.62, idle_ankles[1] + end + Vector3(-3, 0, 2)],
+			[LENGTH, idle_ankles[1] + end]]]
 
 	# --- bake -----------------------------------------------------------
 	var out := Animation.new()
@@ -87,7 +90,7 @@ func _initialize() -> void:
 	var steps := int(round(LENGTH * FPS))
 	for i in steps + 1:
 		var t := float(i) / FPS
-		var to_idle := smoothstep(0.35, LENGTH, t)
+		var to_idle := smoothstep(0.5, LENGTH, t)
 		for b: int in hang:
 			if not limb.has(b):
 				sk.set_bone_pose_rotation(b, (hang[b] as Quaternion).slerp(idle[b], to_idle))
@@ -103,17 +106,12 @@ func _initialize() -> void:
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
 			_reach(ARMS[s], _key(hand_keys[s], t), Vector3(side * 0.5, -0.6, -0.8))
-			# knees: out to the side against the wall, then up and out over the edge, then forward
-			var lift_from := 0.92 if s == 0 else 0.72
-			var pole := Vector3(side, 0.1, -0.15).lerp(Vector3(side * 0.3, 0.5, 1.0),
-					smoothstep(lift_from, lift_from + 0.08, t))
-			pole = pole.lerp(Vector3(side * 0.25, 0.4, 1.0), smoothstep(lift_from + 0.14, lift_from + 0.3, t))
-			_reach(LEGS[s], _key(foot_keys[s], t), pole)
+			_reach(LEGS[s], _key(foot_keys[s], t), Vector3(side * 0.2, 0.3, 1.0))   # knees bend forward
 		for b: int in limb:
 			limb[b] = sk.get_bone_pose_rotation(b)
 		if OS.has_environment("CLIMB_DEBUG") and i % 3 == 0:
 			print("%.2f hips %s | LH %s->%s | RF %s->%s knee %s" % [t, _pos("Hips").snappedf(1), _key(hand_keys[0], t).snappedf(1), _pos("LeftHand").snappedf(1), _key(foot_keys[1], t).snappedf(1), _pos("RightFoot").snappedf(1), _pos("RightLeg").snappedf(1)])
-		var settle := smoothstep(1.08, LENGTH, t)      # end exactly in the standing pose
+		var settle := smoothstep(1.6, LENGTH, t)      # end exactly in the standing pose
 		for b: int in hang:
 			var q := sk.get_bone_pose_rotation(b)
 			if limb.has(b):

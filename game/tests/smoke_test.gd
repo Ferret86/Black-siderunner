@@ -94,7 +94,7 @@ func _test_ledge() -> void:
 	_check(grabbed, "grabs the ledge of the 280 px wall")
 	await _frames(5)
 	await _tap("move_up")
-	await _frames(110)
+	await _frames(130)
 	_check(player.state == Player.State.GROUND and absf(player.global_position.y + 280.0 + 66.0) < 4.0
 			and player.global_position.x > 1300.0,
 			"climbs onto the ledge (pos=%s)" % player.global_position)
