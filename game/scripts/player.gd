@@ -71,6 +71,7 @@ var _last_anchor_block := 0.0
 
 var _shape := RectangleShape2D.new()
 var _collider := CollisionShape2D.new()
+var _view: HeroineView
 
 
 func _ready() -> void:
@@ -78,6 +79,10 @@ func _ready() -> void:
 	_collider.shape = _shape
 	add_child(_collider)
 	floor_snap_length = 8.0
+
+	_view = HeroineView.new()
+	add_child(_view)
+	_view.set_feet_offset(SIZE.y * 0.5)
 
 	var cam := Camera2D.new()
 	cam.position = Vector2(0, -120)
@@ -120,6 +125,7 @@ func _physics_process(delta: float) -> void:
 		State.CLIMB: _climb(delta)
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
+	_view.update_view(_anim_name(), facing, delta)
 	queue_redraw()
 
 
@@ -381,6 +387,16 @@ func _try_grapple() -> bool:
 	return true
 
 
+func _anim_name() -> String:
+	match state:
+		State.GROUND: return "run" if absf(velocity.x) > 30.0 else "idle"
+		State.AIR: return "jump" if velocity.y < 0.0 else "fall"
+		State.LEDGE: return "hang"
+		State.CLIMB: return "climb"
+		State.SLIDE: return "slide"
+		_: return "swing"
+
+
 # ---------------------------------------------------------------- placeholder look
 func _draw() -> void:
 	var colors := {
@@ -389,7 +405,6 @@ func _draw() -> void:
 		State.SLIDE: Color(0.6, 0.88, 0.66), State.SWING: Color(0.93, 0.56, 0.5),
 	}
 	var rect := Rect2(_collider.position - _shape.size * 0.5, _shape.size)
-	draw_rect(rect, colors[state])
-	draw_rect(Rect2(rect.position + Vector2(13 + facing * 9, 10), Vector2(18, 10)), Color(0.1, 0.1, 0.12))
+	draw_rect(rect, Color(colors[state], 0.35), false, 2.0)      # collision box, state colour
 	if state == State.SWING and is_instance_valid(_anchor):
 		draw_line(Vector2(0, -40), to_local(_anchor.global_position), Color(0.9, 0.8, 0.55), 4.0)
