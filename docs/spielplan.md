@@ -18,7 +18,7 @@ Stilvorlage: `concept/heroine_concept_01.png`.
 | Besonderheit | Wurfhaken als Multiwerkzeug, siehe 2a | Entschieden |
 | Rätsel | Viele verschiedene Rätselarten, siehe 2b | Entschieden |
 | Gefahren | Fallen und Tiere | Entschieden; keine Steinwächter, keine Rivalen-Expedition |
-| Bosse | Jedes Level endet mit einem Höhepunkt, siehe 2d | Entschieden; Umfang je Level noch offen |
+| Bosse | Ein Boss am Ende jedes der vier Gebiete, siehe 2d | Entschieden |
 | Kampf | Kein Schusswaffenkampf; ausweichen oder Umgebung, Fallen und Haken nutzen | Empfehlung |
 | Aufbau | Basislager als Zentrale, von dort in 4 Gebiete mit je 4–5 Leveln | Entschieden |
 | Umfang | 3–5 Stunden Spielzeit | Entschieden |
@@ -67,13 +67,12 @@ Wetter (Sturm, Regen, Blitze) ist vor allem Optik und Stimmung, keine eigene Spi
 
 ## 2d. Bosse und Level-Höhepunkte
 
-Jedes Level endet mit einem Höhepunkt. Bosse sind keine Schusswaffenkämpfe, sondern
-Kletter- und Rätselaufgaben: große Tiere oder Tempelmechanismen, die man mit Haken,
-Fallen und Umgebung bezwingt.
+Es gibt vier Bosse: je einen am Ende jedes Gebiets. Bosse sind keine Schusswaffenkämpfe,
+sondern Kletter- und Rätselaufgaben: große Tiere oder Tempelmechanismen, die man mit
+Haken, Fallen und Umgebung bezwingt.
 
-Offen ist der Umfang: Ein voller Boss in jedem der 16–20 Level ist sehr viel Arbeit.
-Vorschlag: pro Gebiet ein großer Boss am Ende, in den übrigen Leveln ein kleinerer
-Abschluss (Fluchtsequenz, großes Tier, Abschlussrätsel).
+Die übrigen Level enden mit einem kleineren Höhepunkt (großes Tier, Abschlussrätsel
+oder Fluchtsequenz).
 
 ## 2e. Basislager, Rückkehr und Ausrüstung
 
@@ -188,5 +187,4 @@ Entschieden:
 Noch offen:
 
 1. Name der Heldin und Titel des Spiels.
-2. Umfang der Bosse: voller Boss in jedem Level oder ein großer Boss pro Gebiet (siehe 2d).
-3. Die optionalen Punkte aus 2f.
+2. Die optionalen Punkte aus 2f.
