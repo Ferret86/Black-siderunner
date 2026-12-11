@@ -1,6 +1,6 @@
 # Spielplan – Arbeitstitel „Siderunner“
 
-Stand: erster Entwurf. Alle Punkte unter „Empfehlung“ sind Vorschläge und noch nicht entschieden.
+Stand: zweiter Entwurf. Was als „Empfehlung“ oder „offen“ markiert ist, ist noch nicht entschieden.
 
 ## 1. Idee in einem Satz
 
@@ -9,26 +9,44 @@ durch versunkene Tempelanlagen läuft, klettert und schwingt.
 
 Stilvorlage: `concept/heroine_concept_01.png`.
 
-## 2. Spielkonzept (Empfehlung)
+## 2. Spielkonzept
 
-| Punkt | Empfehlung | Warum |
+| Punkt | Stand | Anmerkung |
 |---|---|---|
-| Spieltyp | Klassisches Jump ’n’ Run mit freier Steuerung, kein Auto-Runner | Passt zum Erkunden von Ruinen, verkauft sich auf Steam besser als ein reiner Runner |
-| Kernbewegung | Laufen, Springen, Kanten greifen und hochziehen, Rutschen, Wandsprung | Bewegung ist der Spaß des Spiels und muss sich zuerst gut anfühlen |
-| Besonderheit | Wurfhaken: an Ankerpunkten einhaken und schwingen | Eigenes Merkmal, grenzt das Spiel von Vorbildern ab |
-| Gefahren | Fallen (Stacheln, Pfeile, einstürzende Böden), wenige Gegner, kleine Schalterrätsel | Wenig Kampf heißt wenig Animationsaufwand |
-| Kampf | Kein Schusswaffenkampf; Gegnern ausweichen oder sie mit der Umgebung ausschalten | Spart viele Animationen und hält Abstand zu Tomb Raider |
-| Aufbau | 4 Gebiete mit je 4–5 Leveln, jedes Gebiet bringt ein neues Werkzeug | Neue Mechaniken kommen nach und nach, siehe Abschnitt 2a |
-| Umfang | 3–5 Stunden Spielzeit | Entschieden; setzt voraus, dass die Welt sinnvoll gefüllt ist |
+| Spieltyp | Klassisches Jump ’n’ Run mit freier Steuerung, kein Auto-Runner | Passt zum Erkunden von Ruinen |
+| Kernbewegung | Laufen, Springen, Kanten greifen und hochziehen, Rutschen, Wandsprung | Im Prototyp vorhanden |
+| Besonderheit | Wurfhaken als Multiwerkzeug, siehe 2a | Entschieden |
+| Rätsel | Viele verschiedene Rätselarten, siehe 2b | Entschieden |
+| Gefahren | Fallen und Tiere | Entschieden; keine Steinwächter, keine Rivalen-Expedition |
+| Bosse | Jedes Level endet mit einem Höhepunkt, siehe 2d | Entschieden; Umfang je Level noch offen |
+| Kampf | Kein Schusswaffenkampf; ausweichen oder Umgebung, Fallen und Haken nutzen | Empfehlung |
+| Aufbau | Basislager als Zentrale, von dort in 4 Gebiete mit je 4–5 Leveln | Entschieden |
+| Umfang | 3–5 Stunden Spielzeit | Entschieden |
 
-## 2a. Mechaniken nach und nach
+## 2a. Der Wurfhaken
 
-| Gebiet | Neues Werkzeug | Neue Rätsel- und Fallenelemente |
-|---|---|---|
-| 1 Dschungelruine | Laufen, Springen, Kanten greifen | Druckplatten, schiebbare Blöcke, einstürzende Böden, Pfeilfallen |
-| 2 Höhlen und Wasser | Wurfhaken zum Schwingen | Wasserstand per Hebel ändern, Tauchen mit Atemvorrat, Strömungen |
-| 3 Tempelinneres | Wandsprung und Rutschen | Lichtstrahlen mit Spiegeln lenken, drehbare Räume, Türen mit Zeitlimit |
-| 4 Sturmheiligtum | Wurfhaken zieht Objekte, Seilrutschen | Windböen, bewegliche Plattformen, Kombination aller Mechaniken |
+Der Haken ist das Hauptwerkzeug und bekommt nach und nach neue Funktionen:
+
+1. **Schwingen** an Ankerpunkten (im Prototyp vorhanden).
+2. **Ziehen:** Hebel aus der Ferne umlegen, Kisten heranziehen, lose Steine herausreißen.
+3. **Tiere und Fallen:** Tiere von Kanten ziehen, Fallen aus sicherer Entfernung auslösen.
+4. **Seilrutsche:** ein Seil zwischen zwei Punkten spannen, das als Abkürzung bleibt.
+5. **Kletterhaken:** begrenzte Zahl selbst gesetzter Griffpunkte in weicher Wand.
+
+## 2b. Rätselarten
+
+Ziel ist große Vielfalt. Vorrat an Rätselarten, verteilt über die Gebiete:
+
+- Druckplatten und schiebbare Blöcke
+- Gewicht und Waagen
+- Wasserstand ändern (Kisten schwimmen, Wege öffnen sich)
+- Seilzüge und Gegengewichte
+- Licht und Spiegel
+- Drehbare Räume
+- Klang (Glocken in richtiger Reihenfolge, Echo verrät Hohlräume)
+- Feuer und Eis
+- Glyphen entziffern (Symbole sammeln, später Inschriften lesen)
+- Dunkelheit mit Fackel (nur der Lichtkreis ist sichtbar; Fackel zündet Seile und Feuerschalen an)
 
 Regeln gegen Wiederholung:
 
@@ -36,12 +54,50 @@ Regeln gegen Wiederholung:
 - Kein Rätseltyp kommt öfter als dreimal vor, ohne dass sich etwas daran ändert.
 - Neue Elemente werden erst gefahrlos gezeigt, dann unter Druck abgefragt.
 
-So wird die Welt gefüllt:
+## 2c. Gebiete und Reihenfolge der Mechaniken
 
-- Relikte als Sammelobjekte mit kurzen Texten zur Geschichte des Ortes.
-- Versteckte Kammern, die erst mit späteren Werkzeugen erreichbar sind.
-- Pro Gebiet eine freiwillige Prüfungskammer mit einem größeren Rätsel.
-- Ein Tagebuch, das Funde und Skizzen der Heldin sammelt.
+| Gebiet | Neues Werkzeug | Neue Rätsel, Fallen und Tiere |
+|---|---|---|
+| 1 Dschungelruine | Laufen, Springen, Kanten greifen; Haken zum Schwingen | Druckplatten, Blöcke, Waagen, Pfeilfallen, einstürzende Böden; Affen, Skorpione |
+| 2 Höhlen und Wasser | Haken zieht Objekte; Fackel | Wasserstand, Dunkelheit, Seilzüge, Tauchen (eventuell); Fledermäuse, Krokodile |
+| 3 Tempelinneres | Wandsprung und Rutschen; Glyphen lesen | Licht und Spiegel, drehbare Räume, Klang, Pendelklingen |
+| 4 Sturmheiligtum | Seilrutsche und Kletterhaken | Feuer und Eis, bewegliche Plattformen, Kombination aller Mechaniken |
+
+Wetter (Sturm, Regen, Blitze) ist vor allem Optik und Stimmung, keine eigene Spielmechanik.
+
+## 2d. Bosse und Level-Höhepunkte
+
+Jedes Level endet mit einem Höhepunkt. Bosse sind keine Schusswaffenkämpfe, sondern
+Kletter- und Rätselaufgaben: große Tiere oder Tempelmechanismen, die man mit Haken,
+Fallen und Umgebung bezwingt.
+
+Offen ist der Umfang: Ein voller Boss in jedem der 16–20 Level ist sehr viel Arbeit.
+Vorschlag: pro Gebiet ein großer Boss am Ende, in den übrigen Leveln ein kleinerer
+Abschluss (Fluchtsequenz, großes Tier, Abschlussrätsel).
+
+## 2e. Basislager, Rückkehr und Ausrüstung
+
+- **Basislager:** ruhige Zentrale zwischen den Leveln. Von hier wählt man Gebiete an,
+  sieht seine Funde und verbessert Ausrüstung. Hier liegen auch die stillen Momente.
+- **Rückkehr:** Frühere Level lassen sich vom Lager aus erneut betreten. Sie enthalten
+  sichtbare, aber anfangs unerreichbare Kammern, die sich mit späteren Werkzeugen öffnen.
+- **Ausrüstung verbessern:** längeres Seil, länger brennende Fackel, mehr Atem,
+  zusätzliche Kletterhaken – bezahlt mit Funden aus den Leveln.
+- **Sammelobjekte:** Relikte mit kurzen Texten zur Geschichte des Ortes und ein Tagebuch
+  mit Skizzen der Heldin.
+
+## 2f. Optional und gestrichen
+
+Optional, später entscheiden:
+
+- Zwischensequenzen an Schlüsselstellen.
+- Tauchpassagen.
+- Freischaltbare Outfits. Mit der Gliederpuppe sind sie günstig (nur Teilbilder tauschen)
+  und eignen sich als Belohnung für vollständig gesammelte Relikte.
+- Fluchtsequenzen (rollender Fels, steigende Flut) als kleine Level-Höhepunkte.
+
+Gestrichen: Steinwächter, Rivalen-Expedition, Bestzeiten, schwerer Zusatzmodus,
+Wetter als Spielmechanik.
 
 ## 3. Technik
 
@@ -127,8 +183,10 @@ Entschieden:
 
 - Figur als Gliederpuppe in Godot, mit Qualitätsprüfung an der Laufanimation.
 - Umfang 3–5 Stunden mit schrittweise neuen Mechaniken.
+- Spielelemente laut Abschnitt 2 bis 2f.
 
 Noch offen:
 
 1. Name der Heldin und Titel des Spiels.
-2. Passt das Spielkonzept aus Abschnitt 2 (Jump ’n’ Run mit Wurfhaken, wenig Kampf)?
+2. Umfang der Bosse: voller Boss in jedem Level oder ein großer Boss pro Gebiet (siehe 2d).
+3. Die optionalen Punkte aus 2f.
