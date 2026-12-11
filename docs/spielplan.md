@@ -111,33 +111,25 @@ Wetter als Spielmechanik.
 
 ## 4. Grafik-Pipeline
 
-Die größte Schwierigkeit: Eine gemalte Figur muss in jeder Animation gleich aussehen.
-KI-Bilder Frame für Frame zu erzeugen liefert das nicht zuverlässig.
+**Entscheidung: Die Heldin ist ein 3D-Modell mit Anime-Optik (Cel-Shading) vor gemalter 2D-Kulisse.**
+Die Gliederpuppe wurde verworfen (unsauber ausgeschnitten, Animationen wirkten billig).
 
-**Empfehlung: Figur als Gliederpuppe in Godot (Cut-out-Animation).**
+1. Figurenblatt im Anime-Stil als Vorlage: `art/heroine/heroine_anime_sheet_01.png`.
+2. Daraus ein 3D-Modell mit Skelett (Wege siehe unten).
+3. In Godot bekommt das Modell einen Toon-Shader (flache Schatten, dunkle Kontur),
+   damit es wie gezeichnet aussieht.
+4. Animationen laufen auf dem Skelett: beliebig flüssig, mit Überblendung zwischen Bewegungen,
+   Zielpunkten für Hände und Füße (IK) und nachschwingenden Haaren, Tuch und Seil.
 
-1. Ein sauberes Figurenbild in neutraler Seitenansicht erzeugen (Higgsfield, wenige Credits).
-2. Die Figur in Einzelteile zerlegen (Kopf, Haare, Oberkörper, Arme, Beine, Tuch, Seil).
-3. In Godot mit Knochen versehen (`Skeleton2D`) und animieren.
+Wege zum Modell:
 
-Vorteile: Die Figur bleibt immer identisch, Animationen sind beliebig flüssig und lassen sich
-jederzeit nachbessern, und es kostet fast keine Credits.
-Nachteil: Starke Drehungen des Körpers sind nur begrenzt möglich.
+- **KI-Umwandlung Bild zu 3D (Higgsfield):** schnell, kostet Credits; Gesicht und Hände
+  werden oft unsauber und brauchen Nacharbeit in Blender.
+- **VRoid Studio (kostenlos, am eigenen PC):** sauberstes Anime-Gesicht und fertiges Skelett,
+  Kleidung muss von Hand angepasst werden.
 
-Damit die Animationen wirklich sauber werden:
-
-- Körperteile überlappen an den Gelenken und werden als verformbare Flächen gebunden,
-  damit Knie, Ellbogen und Taille weich knicken statt zu brechen.
-- Beine und Arme folgen Zielpunkten (IK), damit Füße fest stehen und Hände Kanten wirklich greifen.
-- Haare, Halstuch und Seil schwingen physikalisch nach.
-- Übergänge zwischen Animationen werden überblendet statt hart geschnitten.
-- Für gedrehte Hände, Füße und Kopfhaltungen gibt es Wechselbilder.
-
-**Qualitätsprüfung:** Zuerst entsteht nur die Laufanimation. Überzeugt sie nicht,
-wechseln wir auf die Blender-Lösung, bevor weiterer Aufwand entsteht.
-
-**Ausweichlösung: 3D-Modell in Blender**, das mit Mal-Optik zu Sprites gerendert wird.
-Das erlaubt jede Bewegung, braucht aber ein gutes Modell und deutlich mehr Aufwand.
+**Qualitätsprüfung:** Zuerst entsteht nur Modell plus Laufanimation im Spiel.
+Erst wenn das überzeugt, folgen die übrigen Bewegungen.
 
 **Umgebung:** Hintergrundebenen und Level-Bausteine werden mit dem Konzeptbild als
 Stilvorlage erzeugt und von Hand zusammengesetzt. Bilderzeugung kostet Credits und
