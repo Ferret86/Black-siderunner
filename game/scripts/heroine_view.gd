@@ -8,15 +8,19 @@ const MODEL_PATH := "res://art/heroine/heroine.glb"
 const ANIM_DIR := "res://art/heroine/anims"
 ## clips made by tools/extract_anims.gd
 const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "slide", "swing", "ladder"]
-const BLEND := {"jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0}
+const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
-const TURN_SPEED := 14.0
+const TURN_RATE := 22.0               # radians per second at the start of a half turn
 enum { NO_LEDGE, HANG, CLIMB }
 const RUN_CLIP_SPEED := 388.0         # pixels per second the run clip covers at normal pace
 const RUN_PACE_MIN := 0.5
 const RUN_LEAN_BY_ACCEL := 0.00008    # radians of lean per px/s² of speeding up or braking
+const DIP_BY_ACCEL := 0.02            # sink speed per px/s² of speeding up or braking
+const DIP_SPRING := 260.0
+const DIP_DAMP := 20.0
+const DIP_MAX := 9.0
 const RUN_LEAN_MAX := 0.22
 const HANG_SHIFT := 14.0             # pixels the hanging figure moves up to the wall
 const ROPE_HANDS := Vector2(0.0, -50.0)   # where the hands hold the rope, relative to the body centre
@@ -50,6 +54,8 @@ var _ledge_mode := NO_LEDGE
 var _corner := Vector2.ZERO
 var _lean := 0.0
 var _lean_pivot := ROPE_HANDS
+var _dip := 0.0                      # pixels the figure sinks into her knees
+var _dip_speed := 0.0
 var _run_lean := 0.0                 # lean from speeding up or braking on the ground
 var _last_vx := 0.0
 var _lean_speed := 0.0
@@ -115,6 +121,8 @@ func set_motion(velocity: Vector2, on_floor: bool, delta: float) -> void:
 	var accel := (velocity.x - _last_vx) / maxf(delta, 0.001)
 	_last_vx = velocity.x
 	_run_lean = clampf(accel * RUN_LEAN_BY_ACCEL, -RUN_LEAN_MAX, RUN_LEAN_MAX) if on_floor else 0.0
+	if on_floor:
+		_dip_speed += minf(absf(accel), 4000.0) * DIP_BY_ACCEL * delta
 	if _anim:
 		_anim.speed_scale = 1.0
 		if _current == "run":
@@ -200,7 +208,10 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	# on the rope she turns about her hands, on the ground about her feet
 	_lean_pivot = _lean_pivot.lerp(ROPE_HANDS if _swinging else Vector2(0.0, _base_y + PIXEL_HEIGHT * 0.5),
 			clampf(LEAN_SPRING * 0.1 * delta, 0.0, 1.0))
-	position = _lean_pivot + (Vector2(0.0, _base_y) + _offset - _lean_pivot).rotated(_lean)
+	# the knees give a little when she pushes off, brakes or plants a foot to turn
+	_dip_speed += (-_dip * DIP_SPRING - _dip_speed * DIP_DAMP) * delta
+	_dip = clampf(_dip + _dip_speed * delta, -2.0, DIP_MAX)
+	position = _lean_pivot + (Vector2(0.0, _base_y + _dip) + _offset - _lean_pivot).rotated(_lean)
 	_recenter()
 
 
@@ -219,7 +230,10 @@ func _recenter() -> void:
 ## duration: for climb, the time the game takes for the move.
 func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> void:
 	_target_yaw = PI * 0.5 if facing >= 0 else -PI * 0.5
-	_yaw = lerp_angle(_yaw, _target_yaw, clampf(TURN_SPEED * delta, 0.0, 1.0))
+	# she always turns towards the viewer, never showing her back; quick at
+	# first, settling at the end
+	var left := absf(_target_yaw - _yaw)
+	_yaw = move_toward(_yaw, _target_yaw, (TURN_RATE * (0.35 + left / PI)) * delta)
 	_pivot.rotation.y = _yaw
 	_play(anim, duration)
 	_follow_ledge(delta, facing)
