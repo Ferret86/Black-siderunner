@@ -32,9 +32,8 @@ const WALL_JUMP := Vector2(520, -820)
 const WALL_JUMP_LOCK := 0.15
 const WALL_COYOTE_TIME := 0.12
 
-const CLIMB_TIME := 0.6
+const CLIMB_TIME := 1.5
 const REGRAB_BLOCK := 0.30
-const HANDS_ON_LEDGE := 0.45       # share of the pull-up during which the hands stay on the ledge
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
 const SLIDE_MIN_SPEED := 200.0
@@ -126,7 +125,7 @@ func _physics_process(delta: float) -> void:
 		State.CLIMB: _climb(delta)
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
-	_view.set_ledge(_ledge_above_feet())
+	_show_ledge()
 	_view.update_view(_anim_name(), facing, delta, CLIMB_TIME)
 	queue_redraw()
 
@@ -389,13 +388,15 @@ func _try_grapple() -> bool:
 	return true
 
 
-## Height of the ledge above the feet while the hands are on it, else -1.
-func _ledge_above_feet() -> float:
+## Tells the figure where the ledge is, so that hands and feet meet it.
+func _show_ledge() -> void:
 	if state == State.LEDGE:
-		return SIZE.y * 0.5 + HAND_HEIGHT
-	if state == State.CLIMB and _climb_t < HANDS_ON_LEDGE:
-		return global_position.y - _climb_to.y
-	return -1.0
+		_view.set_ledge(HeroineView.HANG, global_position + Vector2(facing * SIZE.x * 0.5, -HAND_HEIGHT))
+	elif state == State.CLIMB:
+		_view.set_ledge(HeroineView.CLIMB,
+				_climb_to + Vector2(-facing * (SIZE.x * 0.5 + 4.0), SIZE.y * 0.5 + 1.0))
+	else:
+		_view.set_ledge(HeroineView.NO_LEDGE)
 
 
 func _anim_name() -> String:

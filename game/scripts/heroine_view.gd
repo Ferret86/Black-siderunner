@@ -8,11 +8,13 @@ const MODEL_PATH := "res://art/heroine/heroine.glb"
 const ANIM_DIR := "res://art/heroine/anims"
 ## clips made by tools/extract_anims.gd
 const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "slide", "swing", "ladder"]
-const BLEND := {"jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.1}
+const BLEND := {"jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
 const TURN_SPEED := 14.0
+enum { NO_LEDGE, HANG, CLIMB }
+const HANG_SHIFT := 14.0             # pixels the hanging figure moves up to the wall
 const HAND_REACH := 0.06             # metres from the wrist to the palm
 const LEDGE_FOLLOW := 18.0
 const OUTLINE_ENABLED := false       # dark contour line around the figure
@@ -29,9 +31,12 @@ var _yaw := PI * 0.5
 var _target_yaw := PI * 0.5
 var _skeleton: Skeleton3D
 var _hand_bones: Array[int] = []
+var _hips_bone := -1
+var _sprite: Sprite2D
 var _base_y := 0.0
-var _ledge := -1.0                   # ledge height above the feet in pixels, -1 = none
-var _drop := 0.0                     # how far the figure is lowered so the hands meet the ledge
+var _ledge_mode := NO_LEDGE
+var _corner := Vector2.ZERO
+var _offset := Vector2.ZERO          # extra shift of the figure while on a ledge
 
 
 func _ready() -> void:
@@ -61,23 +66,24 @@ func _ready() -> void:
 	_load_model()
 	_pivot.rotation.y = _yaw
 
-	var sprite := Sprite2D.new()
-	sprite.texture = _viewport.get_texture()
+	_sprite = Sprite2D.new()
+	_sprite.texture = _viewport.get_texture()
 	var px_per_m := PIXEL_HEIGHT / MODEL_HEIGHT
-	sprite.scale = Vector2.ONE * (span * px_per_m / VIEW_SIZE.y)
-	add_child(sprite)
+	_sprite.scale = Vector2.ONE * (span * px_per_m / VIEW_SIZE.y)
+	add_child(_sprite)
 
 
 ## feet_offset: distance in pixels from this node down to the figure's feet.
 func set_feet_offset(feet_offset: float) -> void:
 	_base_y = feet_offset - PIXEL_HEIGHT * 0.5
-	position.y = _base_y + _drop
+	position.y = _base_y
 
 
-## While hanging or pulling up: how high the ledge is above the feet of the body,
-## in pixels. The figure is lowered so that its hands rest on it. -1 switches it off.
-func set_ledge(above_feet: float) -> void:
-	_ledge = above_feet
+## Tells the view where the ledge is while the heroine hangs on it or pulls herself up.
+## corner: the corner of the ledge in global pixels. NO_LEDGE switches it off.
+func set_ledge(mode: int, corner := Vector2.ZERO) -> void:
+	_ledge_mode = mode
+	_corner = corner
 
 
 func _hands_height() -> float:
@@ -87,12 +93,34 @@ func _hands_height() -> float:
 	return (top + HAND_REACH) * PIXEL_HEIGHT / MODEL_HEIGHT
 
 
-func _follow_ledge(delta: float) -> void:
-	var target := 0.0
-	if _ledge >= 0.0 and not _hand_bones.is_empty():
-		target = maxf(_hands_height() - _ledge, 0.0)
-	_drop = lerpf(_drop, target, clampf(LEDGE_FOLLOW * delta, 0.0, 1.0))
-	position.y = _base_y + _drop
+func _follow_ledge(delta: float, facing: int) -> void:
+	var feet := Vector2(0.0, _base_y + PIXEL_HEIGHT * 0.5)      # model origin, relative to the body
+	var target := Vector2.ZERO
+	var follow := clampf(LEDGE_FOLLOW * delta, 0.0, 1.0)
+	if _hand_bones.is_empty():
+		pass
+	elif _ledge_mode == HANG:
+		# lower the figure until the hands lie on the ledge and move it up to the wall
+		var corner := _corner - (get_parent() as Node2D).global_position
+		target = Vector2(facing * HANG_SHIFT, corner.y + _hands_height() - feet.y)
+	elif _ledge_mode == CLIMB:
+		# the climb clip is made around the corner of the ledge
+		target = _corner - (get_parent() as Node2D).global_position - feet
+		follow = 1.0 if _current == "climb" else follow
+	_offset = _offset.lerp(target, follow)
+	position = Vector2(0.0, _base_y) + _offset
+	_recenter()
+
+
+## The climb moves the body far away from the model origin. Keep it inside the
+## small 3D picture by moving model and sprite by the same amount in opposite directions.
+func _recenter() -> void:
+	var shift := Vector3.ZERO
+	if _skeleton and _hips_bone >= 0 and _current == "climb":
+		var hips := _pivot.global_transform.basis * (_skeleton.get_bone_global_pose(_hips_bone).origin * 0.01)
+		shift = Vector3(hips.x, hips.y - MODEL_HEIGHT * 0.55, 0.0)
+	_pivot.position = -shift
+	_sprite.position = Vector2(shift.x, -shift.y) * PIXEL_HEIGHT / MODEL_HEIGHT
 
 
 ## anim: idle, run, jump, fall, hang, climb, slide or swing.
@@ -101,7 +129,11 @@ func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> vo
 	_target_yaw = PI * 0.5 if facing >= 0 else -PI * 0.5
 	_yaw = lerp_angle(_yaw, _target_yaw, clampf(TURN_SPEED * delta, 0.0, 1.0))
 	_pivot.rotation.y = _yaw
-	_follow_ledge(delta)
+	_play(anim, duration)
+	_follow_ledge(delta, facing)
+
+
+func _play(anim: String, duration: float) -> void:
 	if _anim == null or anim == _current:
 		return
 	var was_airborne := _current == "fall" or _current == "jump"
@@ -116,6 +148,8 @@ func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> vo
 		_anim.queue("game/idle")
 		return
 	_anim.play("game/" + anim, BLEND.get(anim, 0.15), speed)
+	if anim == "climb":
+		_anim.advance(0.0)       # pose and anchor must change in the same frame
 
 
 func _load_model() -> void:
@@ -134,6 +168,7 @@ func _load_model() -> void:
 		var skeletons := model.find_children("*", "Skeleton3D", true, false)
 		if not skeletons.is_empty():
 			_skeleton = skeletons[0] as Skeleton3D
+			_hips_bone = _skeleton.find_bone("Hips")
 			for bone_name in ["LeftHand", "RightHand"]:
 				var b := _skeleton.find_bone(bone_name)
 				if b >= 0:
