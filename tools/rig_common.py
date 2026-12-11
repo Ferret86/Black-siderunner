@@ -2,8 +2,8 @@
 import numpy as np
 from PIL import Image
 
-SRC = "art/heroine/heroine_reference_01.png"
-BG = np.array([190.0, 189.0, 189.0])
+SRC = "art/heroine/heroine_parts_01.png"
+BG = np.array([194.5, 193.5, 194.5])
 
 
 def load_keyed():
