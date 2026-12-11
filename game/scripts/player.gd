@@ -32,7 +32,7 @@ const WALL_JUMP := Vector2(520, -820)
 const WALL_JUMP_LOCK := 0.15
 const WALL_COYOTE_TIME := 0.12
 
-const CLIMB_TIME := 0.38
+const CLIMB_TIME := 0.6
 const REGRAB_BLOCK := 0.30
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
@@ -125,7 +125,7 @@ func _physics_process(delta: float) -> void:
 		State.CLIMB: _climb(delta)
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
-	_view.update_view(_anim_name(), facing, delta)
+	_view.update_view(_anim_name(), facing, delta, CLIMB_TIME)
 	queue_redraw()
 
 

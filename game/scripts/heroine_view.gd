@@ -6,28 +6,17 @@ extends Node2D
 
 const MODEL_PATH := "res://art/heroine/heroine.glb"
 const ANIM_DIR := "res://art/heroine/anims"
-## animation files: name used in the game -> file in ANIM_DIR
-const ANIM_FILES := {"idle": "idle.glb", "run": "run.glb"}
+## clips made by tools/extract_anims.gd
+const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "slide", "swing", "ladder"]
+const BLEND := {"jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.1}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
 const TURN_SPEED := 14.0
-const OUTLINE_ENABLED := false     # dark contour line around the figure
+const OUTLINE_ENABLED := false       # dark contour line around the figure
 
 const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
-
-## animation name per player state; first one found in the model is used
-const ANIMS := {
-	"idle": ["idle", "Idle"],
-	"run": ["run", "Run", "RunFast", "Running"],
-	"jump": ["jump", "Jump", "Regular_Jump"],
-	"fall": ["fall", "Fall", "jump", "Jump"],
-	"hang": ["hang", "Hang", "idle", "Idle"],
-	"climb": ["climb", "Climb", "idle", "Idle"],
-	"slide": ["slide", "Slide", "run", "Run"],
-	"swing": ["swing", "Swing", "fall", "jump", "Jump"],
-}
 
 var has_model := false
 var _viewport: SubViewport
@@ -77,18 +66,26 @@ func set_feet_offset(feet_offset: float) -> void:
 	position.y = feet_offset - PIXEL_HEIGHT * 0.5
 
 
-func update_view(anim: String, facing: int, delta: float) -> void:
+## anim: idle, run, jump, fall, hang, climb, slide or swing.
+## duration: for climb, the time the game takes for the move.
+func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> void:
 	_target_yaw = PI * 0.5 if facing >= 0 else -PI * 0.5
 	_yaw = lerp_angle(_yaw, _target_yaw, clampf(TURN_SPEED * delta, 0.0, 1.0))
 	_pivot.rotation.y = _yaw
 	if _anim == null or anim == _current:
 		return
+	var was_airborne := _current == "fall" or _current == "jump"
 	_current = anim
-	for candidate: String in ANIMS.get(anim, []):
-		for full: String in ["game/" + candidate, candidate]:
-			if _anim.has_animation(full):
-				_anim.play(full, 0.15)
-				return
+	if not _anim.has_animation("game/" + anim):
+		return
+	var speed := 1.0
+	if anim == "climb" and duration > 0.0:
+		speed = _anim.get_animation("game/climb").length / duration
+	if anim == "idle" and was_airborne and _anim.has_animation("game/land"):
+		_anim.play("game/land", BLEND["land"])
+		_anim.queue("game/idle")
+		return
+	_anim.play("game/" + anim, BLEND.get(anim, 0.15), speed)
 
 
 func _load_model() -> void:
@@ -111,39 +108,15 @@ func _load_model() -> void:
 	_apply_toon(model)
 
 
-## Copies the clips from the separate animation files into the model's player.
 func _load_anims() -> void:
 	if _anim == null:
 		return
 	var lib := AnimationLibrary.new()
-	for anim_name: String in ANIM_FILES:
-		var path: String = ANIM_DIR + "/" + ANIM_FILES[anim_name]
-		if not ResourceLoader.exists(path):
-			continue
-		var scene := (load(path) as PackedScene).instantiate()
-		var player := _find_anim(scene)
-		if player:
-			for clip_name in player.get_animation_list():
-				var clip := player.get_animation(clip_name).duplicate() as Animation
-				clip.loop_mode = Animation.LOOP_LINEAR
-				_keep_in_place(clip)
-				lib.add_animation(anim_name, clip)
-				break
-		scene.free()
+	for clip_name: String in CLIPS:
+		var path := "%s/%s.res" % [ANIM_DIR, clip_name]
+		if ResourceLoader.exists(path):
+			lib.add_animation(clip_name, load(path))
 	_anim.add_animation_library("game", lib)
-
-
-## Removes forward travel from a clip so the game code alone moves the figure.
-func _keep_in_place(clip: Animation) -> void:
-	for t in clip.get_track_count():
-		if clip.track_get_type(t) != Animation.TYPE_POSITION_3D:
-			continue
-		if not String(clip.track_get_path(t)).ends_with(":Hips"):
-			continue
-		var first: Vector3 = clip.track_get_key_value(t, 0)
-		for k in clip.track_get_key_count(t):
-			var v: Vector3 = clip.track_get_key_value(t, k)
-			clip.track_set_key_value(t, k, Vector3(first.x, v.y, first.z))
 
 
 ## Scales the model to MODEL_HEIGHT and puts its feet on the ground.
