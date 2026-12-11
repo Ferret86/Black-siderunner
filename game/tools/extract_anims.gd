@@ -71,10 +71,21 @@ func _initialize() -> void:
 		var down := _cut(slide, maxf(first - 0.2, 0.0), (first + last) * 0.5)
 		_fix_hips(down, true)
 		_save(down, "slide", false)
-	var climb := _read(src, "climb")
-	if climb:
-		_fix_hips(climb, false, 95.0)      # the game lifts the body during the pull-up
-		_save(climb, "climb", false)
+	# Pull-up onto a ledge. The library has no such clip, so it is put together
+	# from the hanging pose, the deep crouch after a landing and the rise from it.
+	var hang := _read(src, "hang")
+	if hang and jump:
+		var jh := _hips_track(jump)
+		var low_i := 0
+		for k in jump.track_get_key_count(jh):
+			if jump.track_get_key_time(jh, k) > jump.length * 0.5 \
+					and jump.track_get_key_value(jh, k).y < jump.track_get_key_value(jh, low_i).y:
+				low_i = k
+		var crouch_t := jump.track_get_key_time(jh, low_i)
+		print("climb: crouch pose at %.2f of the jump clip" % crouch_t)
+		var pull := _pull_up(hang, jump, crouch_t)
+		_fix_hips(pull, true)
+		_save(pull, "climb", false)
 	quit()
 
 
@@ -93,6 +104,42 @@ func _read(folder: String, clip_name: String) -> Animation:
 	var anim := player.get_animation(player.get_animation_list()[0]).duplicate(true) as Animation
 	scene.free()
 	return anim
+
+
+const PULL_STEPS := 24
+const PULL_SPLIT := 0.55      # share of the clip spent getting from hanging to the crouch
+
+
+func _pull_up(hang: Animation, jump: Animation, crouch_t: float) -> Animation:
+	var out := Animation.new()
+	out.length = 1.0
+	for t in hang.get_track_count():
+		var path := hang.track_get_path(t)
+		var type := hang.track_get_type(t)
+		var jt := jump.find_track(path, type)
+		if jt < 0 or (type != Animation.TYPE_ROTATION_3D and type != Animation.TYPE_POSITION_3D):
+			continue
+		var nt := out.add_track(type)
+		out.track_set_path(nt, path)
+		for i in PULL_STEPS + 1:
+			var p := float(i) / PULL_STEPS
+			if type == Animation.TYPE_ROTATION_3D:
+				var from: Quaternion = hang.rotation_track_interpolate(t, 0.0)
+				var q: Quaternion
+				if p < PULL_SPLIT:
+					q = from.slerp(jump.rotation_track_interpolate(jt, crouch_t), smoothstep(0.0, 1.0, p / PULL_SPLIT))
+				else:
+					q = jump.rotation_track_interpolate(jt, lerpf(crouch_t, jump.length, (p - PULL_SPLIT) / (1.0 - PULL_SPLIT)))
+				out.rotation_track_insert_key(nt, p, q)
+			else:
+				var from: Vector3 = hang.position_track_interpolate(t, 0.0)
+				var v: Vector3
+				if p < PULL_SPLIT:
+					v = from.lerp(jump.position_track_interpolate(jt, crouch_t), smoothstep(0.0, 1.0, p / PULL_SPLIT))
+				else:
+					v = jump.position_track_interpolate(jt, lerpf(crouch_t, jump.length, (p - PULL_SPLIT) / (1.0 - PULL_SPLIT)))
+				out.position_track_insert_key(nt, p, v)
+	return out
 
 
 func _hips_track(a: Animation) -> int:
