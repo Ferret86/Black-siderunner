@@ -14,7 +14,10 @@ const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
 const TURN_SPEED := 14.0
 enum { NO_LEDGE, HANG, CLIMB }
-const RUN_PACE := 1.08                # the run clip covers 388 px/s, the game runs at 420
+const RUN_CLIP_SPEED := 388.0         # pixels per second the run clip covers at normal pace
+const RUN_PACE_MIN := 0.5
+const RUN_LEAN_BY_ACCEL := 0.00008    # radians of lean per px/s² of speeding up or braking
+const RUN_LEAN_MAX := 0.22
 const HANG_SHIFT := 14.0             # pixels the hanging figure moves up to the wall
 const ROPE_HANDS := Vector2(0.0, -50.0)   # where the hands hold the rope, relative to the body centre
 const LEAN_SHARE := 0.7               # how much of the rope's slant the body takes on
@@ -46,6 +49,9 @@ var _base_y := 0.0
 var _ledge_mode := NO_LEDGE
 var _corner := Vector2.ZERO
 var _lean := 0.0
+var _lean_pivot := ROPE_HANDS
+var _run_lean := 0.0                 # lean from speeding up or braking on the ground
+var _last_vx := 0.0
 var _lean_speed := 0.0
 var _swinging := false
 var _rope_angle := 0.0
@@ -103,6 +109,18 @@ func set_ledge(mode: int, corner := Vector2.ZERO) -> void:
 	_corner = corner
 
 
+## Tells the view how the body moves on the ground: the steps keep pace with the
+## speed, and she leans into speeding up and against braking.
+func set_motion(velocity: Vector2, on_floor: bool, delta: float) -> void:
+	var accel := (velocity.x - _last_vx) / maxf(delta, 0.001)
+	_last_vx = velocity.x
+	_run_lean = clampf(accel * RUN_LEAN_BY_ACCEL, -RUN_LEAN_MAX, RUN_LEAN_MAX) if on_floor else 0.0
+	if _anim:
+		_anim.speed_scale = 1.0
+		if _current == "run":
+			_anim.speed_scale = clampf(absf(velocity.x) / RUN_CLIP_SPEED, RUN_PACE_MIN, 1.3)
+
+
 ## rope_to: where the rope leads from the hands (global pixels) while swinging.
 ## velocity: how the body moves, in pixels per second.
 func set_rope(swinging: bool, rope_to := Vector2.ZERO, velocity := Vector2.ZERO, facing := 1) -> void:
@@ -119,7 +137,7 @@ func set_rope(swinging: bool, rope_to := Vector2.ZERO, velocity := Vector2.ZERO,
 ## The body follows the slant of the rope like a weight on a spring: it lags
 ## behind and swings a little past, instead of being glued to the rope.
 func _follow_rope(delta: float) -> void:
-	var target := clampf(_rope_angle * LEAN_SHARE, -LEAN_MAX, LEAN_MAX) if _swinging else 0.0
+	var target := clampf(_rope_angle * LEAN_SHARE, -LEAN_MAX, LEAN_MAX) if _swinging else _run_lean
 	_lean_speed += ((target - _lean) * LEAN_SPRING - _lean_speed * LEAN_DAMP) * delta
 	_lean += _lean_speed * delta
 	var follow := clampf(BODY_FOLLOW * delta, 0.0, 1.0)
@@ -179,7 +197,10 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	# on the rope the figure hangs in line with it, turning about her hands
 	_follow_rope(delta)
 	rotation = _lean
-	position = ROPE_HANDS + (Vector2(0.0, _base_y) + _offset - ROPE_HANDS).rotated(_lean)
+	# on the rope she turns about her hands, on the ground about her feet
+	_lean_pivot = _lean_pivot.lerp(ROPE_HANDS if _swinging else Vector2(0.0, _base_y + PIXEL_HEIGHT * 0.5),
+			clampf(LEAN_SPRING * 0.1 * delta, 0.0, 1.0))
+	position = _lean_pivot + (Vector2(0.0, _base_y) + _offset - _lean_pivot).rotated(_lean)
 	_recenter()
 
 
@@ -212,8 +233,6 @@ func _play(anim: String, duration: float) -> void:
 	if not _anim.has_animation("game/" + anim):
 		return
 	var speed := 1.0
-	if anim == "run":
-		speed = RUN_PACE
 	if anim == "climb" and duration > 0.0:
 		speed = _anim.get_animation("game/climb").length / duration
 	if anim == "idle" and was_airborne and _anim.has_animation("game/land"):

@@ -126,6 +126,7 @@ func _physics_process(delta: float) -> void:
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
 	_show_ledge()
+	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	# with the rope hooked but still standing on a platform she just walks
 	var on_rope := state == State.SWING and is_instance_valid(_anchor) and not is_on_floor()
 	_view.set_rope(on_rope, _anchor.global_position if on_rope else Vector2.ZERO, velocity, facing)
