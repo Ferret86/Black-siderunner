@@ -12,6 +12,7 @@ const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
 const TURN_SPEED := 14.0
+const OUTLINE_ENABLED := false     # dark contour line around the figure
 
 const TOON := preload("res://shaders/toon.gdshader")
 const OUTLINE := preload("res://shaders/outline.gdshader")
@@ -192,9 +193,10 @@ func _apply_toon(root: Node) -> void:
 				if src.albedo_texture:
 					mat.set_shader_parameter("albedo_tex", src.albedo_texture)
 					mat.set_shader_parameter("use_texture", true)
-			var line := ShaderMaterial.new()
-			line.shader = OUTLINE
-			mat.next_pass = line
+			if OUTLINE_ENABLED:
+				var line := ShaderMaterial.new()
+				line.shader = OUTLINE
+				mat.next_pass = line
 			mesh.set_surface_override_material(i, mat)
 
 
