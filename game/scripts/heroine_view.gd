@@ -13,6 +13,8 @@ const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
 const TURN_SPEED := 14.0
+const HAND_REACH := 0.06             # metres from the wrist to the palm
+const LEDGE_FOLLOW := 18.0
 const OUTLINE_ENABLED := false       # dark contour line around the figure
 
 const TOON := preload("res://shaders/toon.gdshader")
@@ -25,6 +27,11 @@ var _anim: AnimationPlayer
 var _current := ""
 var _yaw := PI * 0.5
 var _target_yaw := PI * 0.5
+var _skeleton: Skeleton3D
+var _hand_bones: Array[int] = []
+var _base_y := 0.0
+var _ledge := -1.0                   # ledge height above the feet in pixels, -1 = none
+var _drop := 0.0                     # how far the figure is lowered so the hands meet the ledge
 
 
 func _ready() -> void:
@@ -63,7 +70,29 @@ func _ready() -> void:
 
 ## feet_offset: distance in pixels from this node down to the figure's feet.
 func set_feet_offset(feet_offset: float) -> void:
-	position.y = feet_offset - PIXEL_HEIGHT * 0.5
+	_base_y = feet_offset - PIXEL_HEIGHT * 0.5
+	position.y = _base_y + _drop
+
+
+## While hanging or pulling up: how high the ledge is above the feet of the body,
+## in pixels. The figure is lowered so that its hands rest on it. -1 switches it off.
+func set_ledge(above_feet: float) -> void:
+	_ledge = above_feet
+
+
+func _hands_height() -> float:
+	var top := 0.0
+	for b in _hand_bones:
+		top = maxf(top, (_skeleton.global_transform * _skeleton.get_bone_global_pose(b)).origin.y)
+	return (top + HAND_REACH) * PIXEL_HEIGHT / MODEL_HEIGHT
+
+
+func _follow_ledge(delta: float) -> void:
+	var target := 0.0
+	if _ledge >= 0.0 and not _hand_bones.is_empty():
+		target = maxf(_hands_height() - _ledge, 0.0)
+	_drop = lerpf(_drop, target, clampf(LEDGE_FOLLOW * delta, 0.0, 1.0))
+	position.y = _base_y + _drop
 
 
 ## anim: idle, run, jump, fall, hang, climb, slide or swing.
@@ -72,6 +101,7 @@ func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> vo
 	_target_yaw = PI * 0.5 if facing >= 0 else -PI * 0.5
 	_yaw = lerp_angle(_yaw, _target_yaw, clampf(TURN_SPEED * delta, 0.0, 1.0))
 	_pivot.rotation.y = _yaw
+	_follow_ledge(delta)
 	if _anim == null or anim == _current:
 		return
 	var was_airborne := _current == "fall" or _current == "jump"
@@ -101,6 +131,13 @@ func _load_model() -> void:
 		if model.find_children("*", "Skeleton3D", true, false).is_empty():
 			_fit(model)
 		_anim = _find_anim(model)
+		var skeletons := model.find_children("*", "Skeleton3D", true, false)
+		if not skeletons.is_empty():
+			_skeleton = skeletons[0] as Skeleton3D
+			for bone_name in ["LeftHand", "RightHand"]:
+				var b := _skeleton.find_bone(bone_name)
+				if b >= 0:
+					_hand_bones.append(b)
 		_load_anims()
 	else:
 		model = _stand_in()

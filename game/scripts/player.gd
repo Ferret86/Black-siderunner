@@ -34,6 +34,7 @@ const WALL_COYOTE_TIME := 0.12
 
 const CLIMB_TIME := 0.6
 const REGRAB_BLOCK := 0.30
+const HANDS_ON_LEDGE := 0.45       # share of the pull-up during which the hands stay on the ledge
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
 const SLIDE_MIN_SPEED := 200.0
@@ -125,6 +126,7 @@ func _physics_process(delta: float) -> void:
 		State.CLIMB: _climb(delta)
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
+	_view.set_ledge(_ledge_above_feet())
 	_view.update_view(_anim_name(), facing, delta, CLIMB_TIME)
 	queue_redraw()
 
@@ -385,6 +387,15 @@ func _try_grapple() -> bool:
 	_swing_airborne = not is_on_floor()
 	state = State.SWING
 	return true
+
+
+## Height of the ledge above the feet while the hands are on it, else -1.
+func _ledge_above_feet() -> float:
+	if state == State.LEDGE:
+		return SIZE.y * 0.5 + HAND_HEIGHT
+	if state == State.CLIMB and _climb_t < HANDS_ON_LEDGE:
+		return global_position.y - _climb_to.y
+	return -1.0
 
 
 func _anim_name() -> String:
