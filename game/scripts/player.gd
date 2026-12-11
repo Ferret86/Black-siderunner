@@ -1,0 +1,360 @@
+class_name Player
+extends CharacterBody2D
+## Movement prototype for the heroine: run, jump, ledge grab, wall jump, slide, grapple swing.
+## Drawn as a grey box until the real character rig exists.
+
+enum State { GROUND, AIR, LEDGE, CLIMB, SLIDE, SWING }
+
+# Abilities can be switched off so levels can unlock them one by one.
+@export var can_wall_jump := true
+@export var can_slide := true
+@export var can_grapple := true
+
+const SIZE := Vector2(44, 132)
+const SLIDE_SIZE := Vector2(44, 60)
+
+const MAX_SPEED := 420.0
+const ACCEL := 3000.0
+const DECEL := 3600.0
+const AIR_ACCEL := 2000.0
+const AIR_DECEL := 900.0
+const JUMP_VELOCITY := -900.0
+const GRAVITY := 2400.0
+const FALL_GRAVITY := 3200.0
+const MAX_FALL := 1500.0
+const JUMP_CUT := 0.45
+const COYOTE_TIME := 0.10
+const JUMP_BUFFER := 0.12
+
+const WALL_SLIDE_SPEED := 220.0
+const WALL_JUMP := Vector2(520, -820)
+const WALL_JUMP_LOCK := 0.15
+
+const CLIMB_TIME := 0.38
+const REGRAB_BLOCK := 0.30
+const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
+
+const SLIDE_MIN_SPEED := 200.0
+const SLIDE_BOOST := 560.0
+const SLIDE_FRICTION := 700.0
+const SLIDE_CRAWL := 220.0
+const SLIDE_MIN_TIME := 0.25
+const SLIDE_MAX_TIME := 0.9
+
+const GRAPPLE_RANGE := 540.0
+const ROPE_MIN := 140.0
+const ROPE_REEL := 260.0
+const SWING_PUMP := 700.0
+const SWING_RELEASE_BOOST := 260.0
+
+var state: State = State.AIR
+var facing := 1
+
+var _coyote := 0.0
+var _buffer := 0.0
+var _control_lock := 0.0
+var _regrab_block := 0.0
+var _slide_time := 0.0
+var _climb_t := 0.0
+var _climb_from := Vector2.ZERO
+var _climb_to := Vector2.ZERO
+var _anchor: Node2D
+var _rope_len := 0.0
+
+var _shape := RectangleShape2D.new()
+var _collider := CollisionShape2D.new()
+
+
+func _ready() -> void:
+	_shape.size = SIZE
+	_collider.shape = _shape
+	add_child(_collider)
+	floor_snap_length = 8.0
+
+	var cam := Camera2D.new()
+	cam.position = Vector2(0, -120)
+	cam.position_smoothing_enabled = true
+	cam.position_smoothing_speed = 7.0
+	add_child(cam)
+	cam.make_current()
+
+
+func state_name() -> String:
+	return State.keys()[state]
+
+
+func respawn(at: Vector2) -> void:
+	_set_crouched(false)
+	global_position = at
+	velocity = Vector2.ZERO
+	_anchor = null
+	state = State.AIR
+
+
+func _physics_process(delta: float) -> void:
+	_coyote = maxf(_coyote - delta, 0.0)
+	_buffer = maxf(_buffer - delta, 0.0)
+	_control_lock = maxf(_control_lock - delta, 0.0)
+	_regrab_block = maxf(_regrab_block - delta, 0.0)
+	if Input.is_action_just_pressed("jump"):
+		_buffer = JUMP_BUFFER
+	var dir := signf(Input.get_axis("move_left", "move_right"))
+
+	match state:
+		State.GROUND: _ground(delta, dir)
+		State.AIR: _air(delta, dir)
+		State.LEDGE: _ledge()
+		State.CLIMB: _climb(delta)
+		State.SLIDE: _slide(delta)
+		State.SWING: _swing(delta, dir)
+	queue_redraw()
+
+
+# ---------------------------------------------------------------- states
+func _ground(delta: float, dir: float) -> void:
+	if dir != 0.0:
+		facing = int(dir)
+	var rate := ACCEL if dir != 0.0 else DECEL
+	velocity.x = move_toward(velocity.x, dir * MAX_SPEED, rate * delta)
+	velocity.y += GRAVITY * delta
+
+	if _buffer > 0.0:
+		_jump()
+	elif can_slide and Input.is_action_just_pressed("move_down") and absf(velocity.x) > SLIDE_MIN_SPEED:
+		_start_slide()
+		return
+	elif Input.is_action_just_pressed("grapple") and _try_grapple():
+		return
+
+	move_and_slide()
+	if state == State.GROUND and not is_on_floor():
+		state = State.AIR
+		_coyote = COYOTE_TIME
+
+
+func _air(delta: float, dir: float) -> void:
+	if _control_lock <= 0.0:
+		if dir != 0.0:
+			facing = int(dir)
+		var rate := AIR_ACCEL if dir != 0.0 else AIR_DECEL
+		velocity.x = move_toward(velocity.x, dir * MAX_SPEED, rate * delta)
+
+	var gravity := GRAVITY if velocity.y < 0.0 else FALL_GRAVITY
+	velocity.y = minf(velocity.y + gravity * delta, MAX_FALL)
+	if Input.is_action_just_released("jump") and velocity.y < 0.0:
+		velocity.y *= JUMP_CUT
+
+	if _buffer > 0.0 and _coyote > 0.0:
+		_jump()
+	elif is_on_wall_only():
+		var normal := get_wall_normal()
+		if dir != 0.0 and dir == -signf(normal.x):
+			velocity.y = minf(velocity.y, WALL_SLIDE_SPEED)
+		if can_wall_jump and _buffer > 0.0:
+			velocity = Vector2(signf(normal.x) * WALL_JUMP.x, WALL_JUMP.y)
+			facing = int(signf(normal.x))
+			_control_lock = WALL_JUMP_LOCK
+			_buffer = 0.0
+
+	if Input.is_action_just_pressed("grapple") and _try_grapple():
+		return
+
+	move_and_slide()
+	if is_on_floor():
+		state = State.GROUND
+	elif velocity.y >= 0.0 and _regrab_block <= 0.0:
+		_try_ledge_grab()
+
+
+func _ledge() -> void:
+	velocity = Vector2.ZERO
+	if Input.is_action_just_pressed("move_up") or _buffer > 0.0:
+		_buffer = 0.0
+		_start_climb()
+	elif Input.is_action_just_pressed("move_down"):
+		_regrab_block = REGRAB_BLOCK
+		state = State.AIR
+
+
+func _climb(delta: float) -> void:
+	_climb_t = minf(_climb_t + delta / CLIMB_TIME, 1.0)
+	var t := smoothstep(0.0, 1.0, _climb_t)
+	# first pull up, then step onto the ledge
+	var up := clampf(t / 0.6, 0.0, 1.0)
+	var across := clampf((t - 0.5) / 0.5, 0.0, 1.0)
+	global_position = Vector2(lerpf(_climb_from.x, _climb_to.x, across),
+			lerpf(_climb_from.y, _climb_to.y, up))
+	if _climb_t >= 1.0:
+		velocity = Vector2.ZERO
+		state = State.GROUND
+
+
+func _slide(delta: float) -> void:
+	_slide_time += delta
+	velocity.x = move_toward(velocity.x, 0.0, SLIDE_FRICTION * delta)
+	velocity.y += GRAVITY * delta
+	var room := _can_stand()
+	if not room and absf(velocity.x) < SLIDE_CRAWL:
+		velocity.x = facing * SLIDE_CRAWL      # keep moving until there is room to stand
+
+	if _buffer > 0.0 and room and is_on_floor():
+		_set_crouched(false)
+		_jump()
+	move_and_slide()
+
+	var done := _slide_time > SLIDE_MAX_TIME or absf(velocity.x) < SLIDE_CRAWL * 0.6 \
+			or (_slide_time > SLIDE_MIN_TIME and not Input.is_action_pressed("move_down"))
+	if state == State.SLIDE and room and (done or not is_on_floor()):
+		_set_crouched(false)
+		state = State.GROUND if is_on_floor() else State.AIR
+
+
+func _swing(delta: float, dir: float) -> void:
+	if not is_instance_valid(_anchor):
+		state = State.AIR
+		return
+	var pivot := _anchor.global_position
+	var reel := Input.get_axis("move_up", "move_down")
+	_rope_len = clampf(_rope_len + reel * ROPE_REEL * delta, ROPE_MIN, GRAPPLE_RANGE)
+
+	var rope := global_position - pivot
+	var tangent := Vector2(-rope.y, rope.x).normalized()
+	if tangent.x < 0.0:
+		tangent = -tangent
+	if dir != 0.0:
+		facing = int(dir)
+	velocity += tangent * dir * SWING_PUMP * delta
+	velocity.y += GRAVITY * delta
+
+	# keep the player on the rope: correct the step so it ends inside the rope length
+	var next := global_position + velocity * delta
+	if (next - pivot).length() > _rope_len:
+		next = pivot + (next - pivot).normalized() * _rope_len
+		velocity = (next - global_position) / delta
+	move_and_slide()
+
+	if _buffer > 0.0 or Input.is_action_just_pressed("grapple"):
+		if _buffer > 0.0:
+			velocity.y -= SWING_RELEASE_BOOST
+		_buffer = 0.0
+		_anchor = null
+		state = State.AIR
+	elif is_on_floor():
+		_anchor = null
+		state = State.GROUND
+
+
+# ---------------------------------------------------------------- actions
+func _jump() -> void:
+	velocity.y = JUMP_VELOCITY
+	_buffer = 0.0
+	_coyote = 0.0
+	state = State.AIR
+
+
+func _start_slide() -> void:
+	facing = int(signf(velocity.x))
+	velocity.x = facing * maxf(absf(velocity.x), SLIDE_BOOST)
+	_slide_time = 0.0
+	_set_crouched(true)
+	state = State.SLIDE
+
+
+func _set_crouched(crouched: bool) -> void:
+	_shape.size = SLIDE_SIZE if crouched else SIZE
+	_collider.position.y = (SIZE.y - SLIDE_SIZE.y) * 0.5 if crouched else 0.0
+
+
+func _can_stand() -> bool:
+	return _is_free(global_position, SIZE - Vector2(4, 4))
+
+
+func _is_free(centre: Vector2, size: Vector2) -> bool:
+	var box := RectangleShape2D.new()
+	box.size = size
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = box
+	query.transform = Transform2D(0.0, centre)
+	query.exclude = [get_rid()]
+	return get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _ray(from: Vector2, to: Vector2) -> Dictionary:
+	var query := PhysicsRayQueryParameters2D.create(from, to)
+	query.exclude = [get_rid()]
+	return get_world_2d().direct_space_state.intersect_ray(query)
+
+
+func _try_ledge_grab() -> void:
+	if not is_on_wall():
+		return
+	var side := -signf(get_wall_normal().x)
+	if side == 0.0:
+		return
+	var reach := Vector2(side * (SIZE.x * 0.5 + 14.0), 0.0)
+	var hands := global_position + Vector2(0, -HAND_HEIGHT - 8.0)
+	var chest := global_position + Vector2(0, -HAND_HEIGHT + 16.0)
+	if not _ray(hands, hands + reach).is_empty():
+		return                                   # wall continues above the hands: no ledge
+	var wall := _ray(chest, chest + reach)
+	if wall.is_empty():
+		return
+	var top := _ray(hands + reach, hands + reach + Vector2(0, 32))
+	if top.is_empty():
+		return
+	var ledge_y: float = top.position.y
+	var stand := Vector2(wall.position.x + side * (SIZE.x * 0.5 + 4.0), ledge_y - SIZE.y * 0.5 - 1.0)
+	if not _is_free(stand, SIZE - Vector2(4, 4)):
+		return                                   # no room to stand on top
+
+	facing = int(side)
+	velocity = Vector2.ZERO
+	_climb_to = stand
+	var hang := Vector2(wall.position.x - side * (SIZE.x * 0.5 + 0.5), ledge_y + HAND_HEIGHT)
+	if _is_free(hang, SIZE - Vector2(4, 4)):
+		global_position = hang
+		state = State.LEDGE
+	else:
+		_start_climb()                           # low ledge: mantle straight up
+
+
+func _start_climb() -> void:
+	_climb_from = global_position
+	_climb_t = 0.0
+	state = State.CLIMB
+
+
+func _try_grapple() -> bool:
+	if not can_grapple:
+		return false
+	var best: Node2D = null
+	var best_dist := GRAPPLE_RANGE
+	for node in get_tree().get_nodes_in_group("grapple_anchor"):
+		var anchor := node as Node2D
+		if anchor == null or anchor.global_position.y > global_position.y - 40.0:
+			continue
+		var dist := global_position.distance_to(anchor.global_position)
+		if dist < best_dist and _ray(global_position, anchor.global_position).is_empty():
+			best = anchor
+			best_dist = dist
+	if best == null:
+		return false
+	_set_crouched(false)
+	_anchor = best
+	_rope_len = maxf(best_dist, ROPE_MIN)
+	state = State.SWING
+	return true
+
+
+# ---------------------------------------------------------------- placeholder look
+func _draw() -> void:
+	var colors := {
+		State.GROUND: Color(0.78, 0.8, 0.84), State.AIR: Color(0.62, 0.72, 0.9),
+		State.LEDGE: Color(0.95, 0.8, 0.45), State.CLIMB: Color(0.95, 0.8, 0.45),
+		State.SLIDE: Color(0.6, 0.88, 0.66), State.SWING: Color(0.93, 0.56, 0.5),
+	}
+	var rect := Rect2(_collider.position - _shape.size * 0.5, _shape.size)
+	draw_rect(rect, colors[state])
+	draw_rect(Rect2(rect.position + Vector2(13 + facing * 9, 10), Vector2(18, 10)), Color(0.1, 0.1, 0.12))
+	if state == State.SWING and is_instance_valid(_anchor):
+		draw_line(Vector2(0, -40), to_local(_anchor.global_position), Color(0.9, 0.8, 0.55), 4.0)
