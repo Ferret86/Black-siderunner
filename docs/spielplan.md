@@ -131,6 +131,31 @@ Wege zum Modell:
 **Qualitätsprüfung:** Zuerst entsteht nur Modell plus Laufanimation im Spiel.
 Erst wenn das überzeugt, folgen die übrigen Bewegungen.
 
+### 4a. Stand der Figur (Dezember 2026)
+
+Der Weg über Higgsfield ist umgesetzt: Das Modell hat ein Skelett mit 24 Gelenken und
+wird im Spiel mit Toon-Shader in ein 2D-Bild gerendert (`game/scripts/heroine_view.gd`).
+
+| Bewegung | Quelle | Stand |
+|---|---|---|
+| Stehen, Joggen, Sprung, Fall, Landung, Rutschen, Hängen, Schwingen, Leiter | gekaufte Clips, zugeschnitten mit `game/tools/extract_anims.gd` | im Spiel |
+| Anlaufen, Abbremsen, Umdrehen | zur Laufzeit aus Tempo und Beschleunigung | im Spiel |
+| Hochziehen an der Kante | von Hand gebaut (`game/tools/make_climb.gd`) | im Spiel, abgenommen |
+| Stufe hochstemmen (bis 80 px) | von Hand gebaut (`game/tools/make_climb.gd`) | im Spiel, abgenommen |
+| Schwingen am Seil | Clip plus Körperdynamik zur Laufzeit | im Spiel; Arme starr, Seil ohne Durchhang |
+
+Regeln für neue Bewegungen:
+
+- Gekaufte Clips kosten je 8 Credits. Vor jedem Kauf werden Vorschau und Preis gezeigt.
+- Was es im Katalog nicht passend gibt, wird kostenlos von Hand gebaut.
+- Jede Bewegung wird als GIF im Testlevel abgenommen (`docs/preview/`).
+
+Bekannte Lücken:
+
+- Der Stufen-Clip ist für 64 px hohe Stufen gebaut; andere Höhen sind ungeprüft.
+- Niedrige Kanten, die sie ohne Hängen direkt erklimmt, nutzen noch den Hochzieh-Clip.
+- Haare und Ausrüstung schwingen nicht nach (dafür fehlen dem Modell Gelenke).
+
 **Umgebung:** Hintergrundebenen und Level-Bausteine werden mit dem Konzeptbild als
 Stilvorlage erzeugt und von Hand zusammengesetzt. Bilderzeugung kostet Credits und
 passiert nur nach Freigabe.
@@ -141,7 +166,7 @@ passiert nur nach Freigabe.
 |---|---|---|
 | M0 | Projekt aufsetzen | Godot-Projekt im Repo, startet mit leerer Testszene |
 | M1 | Bewegungs-Prototyp | Graue Testfigur läuft, springt, klettert, schwingt in einem Testlevel |
-| M2 | Figur | Gliederpuppe der Heldin mit Stand, Lauf, Sprung, Fall, Kante, Schwingen |
+| M2 | Figur | 3D-Heldin im Spiel mit Stand, Lauf, Sprung, Fall, Kante, Stufe, Rutschen, Schwingen (Stand: 4a) |
 | M3 | Vertical Slice | Ein vollständiges Level mit fertiger Grafik, Ton, Menü und Speicherpunkt |
 | M4 | Steam-Seite | Steam-Zugang, Shop-Seite mit Trailer und Bildern, Wunschlisten sammeln |
 | M5 | Inhalte | Alle Level der 4 Gebiete, Fallen, Gegner, Sammelobjekte |
@@ -172,7 +197,7 @@ lohnt sich der Aufwand für die Figur.
 
 Entschieden:
 
-- Figur als Gliederpuppe in Godot, mit Qualitätsprüfung an der Laufanimation.
+- Figur als 3D-Modell mit Cel-Shading (Abschnitt 4), Bewegungen einzeln per GIF abgenommen.
 - Umfang 3–5 Stunden mit schrittweise neuen Mechaniken.
 - Spielelemente laut Abschnitt 2 bis 2f.
 
