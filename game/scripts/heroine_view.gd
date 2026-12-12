@@ -45,9 +45,11 @@ const HAIR_SPRING := 160.0
 const HAIR_DAMP := 11.0
 const HAIR_MAX := 9.0                 # pixels
 const PUSH_TIME := 0.2               # seconds to get into the pushing pose
-const PUSH_STEP := 30.0              # pixels a planted foot is left behind before it is dragged after her
-const PUSH_PLANTED := 0.7            # share of a step the foot is on the ground
-const PUSH_LIFT := 4.0               # pixels a foot is lifted on its way forward
+const PUSH_STEP := 44.0              # pixels a planted foot is left behind before it is dragged after her
+const PUSH_PLANTED := 0.74           # share of a step the foot is on the ground
+const PUSH_LIFT := 6.0               # pixels a foot is lifted on its way forward
+const PUSH_HEAVE := 0.05             # radians her back drives into the crate with every step
+const PUSH_BREATH := 3.4             # breaths of effort, radians per second
 const PUSH_SHOULDER := 7.0           # pixels from the shoulder joint to the crate it presses on
 const PUSH_HEAD := 11.0              # pixels from the middle of her head to the crate, at least
 const PUSH_LIMB := 5.0               # pixels from hands and elbows to the crate, at least
@@ -112,6 +114,7 @@ var _push_side := 1.0
 var _push_hands := Vector2.ZERO      # a point on the face of the crate, global pixels
 var _push_fix := 0.0                 # pixels the figure is moved so that the shoulder lies on the crate
 var push_gaps := Vector2.ZERO        # for tests: pixels from shoulder joint (x) and head middle (y) to the crate
+var _push_time := 0.0                # seconds she has been pushing
 var _push_walk := 0.0                # where the dragging steps stand, in whole steps of one foot
 var _offset := Vector2.ZERO          # extra shift of the figure while on a ledge
 
@@ -301,6 +304,22 @@ func _swing_body() -> void:
 ## dragged after her in small steps instead of sliding.
 func _push_pose() -> void:
 	var w := _push_weight()
+	# the pose is a single still picture; the effort is added here: with every
+	# step her back drives into the crate and gives again, her shoulders rock,
+	# her head nods, and she breathes hard
+	var into := _skeleton.global_transform.basis.inverse().orthonormalized() * Vector3.BACK
+	var drive := sin(_push_walk * TAU * 2.0)              # one drive for each foot set down
+	var rock := sin(_push_walk * TAU)
+	var breath := sin(_push_time * PUSH_BREATH)
+	_turn_bone("Spine", into, _push_side * PUSH_HEAVE * 0.6 * drive * w)
+	_turn_bone("Spine01", into, _push_side * (PUSH_HEAVE * drive + 0.012 * breath) * w)
+	_turn_bone("Spine02", into, _push_side * (PUSH_HEAVE * 0.6 * drive + 0.02 * breath) * w)
+	_turn_bone("Spine01", Vector3.UP, 0.06 * rock * w)
+	_turn_bone("Head", into, -_push_side * (0.07 * sin(_push_walk * TAU * 2.0 - 0.9) + 0.03 * breath) * w)
+	for n in ["LeftShoulder", "RightShoulder"]:
+		_turn_bone(n, into, (0.04 if n.begins_with("Left") else -0.04) * breath * w)
+	for n in ["LeftForeArm", "RightForeArm"]:
+		_turn_bone(n, into, _push_side * 0.05 * sin(_push_walk * TAU * 2.0 - 0.5) * w)
 	var lead := _skeleton.find_bone("LeftArm" if _push_side > 0.0 else "RightArm")
 	var head := _skeleton.find_bone("Head")
 	if lead >= 0 and head >= 0:
@@ -521,6 +540,7 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	_follow_rope(delta)
 	# against a crate the figure is moved until her shoulder lies on it
 	_push = move_toward(_push, 1.0 if _push_on else 0.0, delta / PUSH_TIME)
+	_push_time += delta
 	if _push == 0.0:
 		_push_fix = 0.0
 	var lean := _lean
@@ -543,7 +563,7 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	_hang_speed += ((hang - _hang) * 140.0 - _hang_speed * 15.0) * delta
 	_hang += _hang_speed * delta
 	position = _lean_pivot + (Vector2(0.0, _base_y + _dip + _hang) + _offset - _lean_pivot).rotated(lean) \
-			+ Vector2(_push_fix * _push_weight(), 0.0)
+			+ Vector2(_push_fix, 1.5 + 1.5 * sin(_push_walk * TAU * 2.0 + 0.6)) * _push_weight()
 	_place_grip(delta)
 	_move_hair(delta)
 	_recenter()

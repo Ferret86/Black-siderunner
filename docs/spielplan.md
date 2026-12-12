@@ -231,5 +231,7 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Mixamo-FBX auf ihr Skelett und speichert `push_r.res` und gespiegelt `push_l.res`; die FBX selbst liegt
   nicht im Repo. Im Spiel wird die Figur so gesetzt, dass Kopf und Schulter an der Kiste liegen, und die
   Füße werden in kleinen Schritten nachgezogen. Vorschau: `docs/preview/heldin_schieben.gif`.
-  Offen: nur eine starre Pose, kein eigener Schiebe-Clip; Übergang vom Laufen ist abrupt.
+  Die Pose ist ein einzelnes Standbild; die Anstrengung (Rücken stemmt mit jedem Schritt, Schultern wiegen,
+  Kopf nickt, schweres Atmen) wird im Spiel dazugerechnet. Kisten bewegen sich mit 70 px/s.
+  Offen: kein echter Schiebe-Clip; Übergang vom Laufen ist abrupt.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.
