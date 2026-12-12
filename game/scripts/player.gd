@@ -39,10 +39,10 @@ const STEP_MAX := 80.0             # highest step she takes in stride
 const STEP_MIN := 10.0
 const STEP_TRIGGER := 26.0         # gap to the step at which the stride starts
 const STEP_ADVANCE := 104.0        # pixels covered during the stride
-const STEP_DRAG := 0.6             # share of her speed lost at the heaviest point of the push
+const STEP_DRAG := 0.75            # share of her speed lost at the heaviest point of the push
 const STEP_SPEED_KEPT := 0.85      # speed she leaves the step with
 const STEP_SLOWEST := 300.0        # a stride from a slow approach is still done at this speed
-const STEP_CLIP_TIME := 0.36
+const STEP_CLIP_TIME := 0.4
 const REGRAB_BLOCK := 0.30
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 

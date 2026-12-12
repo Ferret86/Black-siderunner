@@ -148,13 +148,13 @@ func _initialize() -> void:
 ## back keep running. The body follows the path the game moves it along
 ## (player.gd, STEP_*), so the planted feet stay where they are.
 const STEP_OUT := "res://art/heroine/anims/step.res"
-const STEP_TIME := 0.36
+const STEP_TIME := 0.4
 const STEP_FPS := 60.0
 const PX := 150.0 / 170.0                 # game pixels per centimetre
 const STEP_HEIGHT := 64.0 / PX            # the clip is made for a 64 px step
 const STEP_START := -42.0 / PX            # body centre in front of the step when the stride starts
 const STEP_ADVANCE := 104.0 / PX
-const STEP_DRAG := 0.6                    # as in player.gd
+const STEP_DRAG := 0.75                   # as in player.gd
 const ANKLE := 13.5                       # height of the ankle joint when the foot stands
 
 
