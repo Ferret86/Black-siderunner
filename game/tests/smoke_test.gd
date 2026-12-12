@@ -139,7 +139,19 @@ func _test_rope() -> void:
 	await _tap("jump")
 	await _frames(4)
 	_check(player.state == Player.State.AIR and rope.rider_at == 0.0, "jump lets go of the rope")
-	await _frames(60)
+	# the freed rope is a chain: it bends while it swings out, and keeps its length
+	var bend := 0.0
+	var stretch := 0.0
+	for i in 90:
+		await physics_frame
+		var end: Vector2 = rope._at[rope._at.size() - 1]
+		var drawn := 0.0
+		for j in rope._at.size() - 1:
+			drawn += rope._at[j].distance_to(rope._at[j + 1])
+			bend = maxf(bend, absf(rope._at[j].cross(end.normalized())))
+		stretch = maxf(stretch, absf(drawn / rope.length - 1.0))
+	_check(bend > 12.0 and stretch < 0.04,
+			"freed rope bends like a rope and keeps its length (bows %.0f px, stretches %.1f %%)" % [bend, stretch * 100.0])
 
 
 func _test_ledge() -> void:

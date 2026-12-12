@@ -402,10 +402,8 @@ func _try_rope() -> bool:
 		var rope := node as Rope
 		if rope == null or rope.rider_at > 0.0:
 			continue
-		var along := rope.direction()
-		var offset := hands - rope.global_position
-		var at := offset.dot(along)
-		if at < ROPE_TOP * 0.5 or at > rope.length - 10.0 or absf(offset.cross(along)) > ROPE_GRAB_REACH:
+		var at := rope.catch_at(hands, ROPE_GRAB_REACH)
+		if at < ROPE_TOP * 0.5 or at > rope.length - 10.0:
 			continue
 		_set_crouched(false)
 		_rope = rope
@@ -415,6 +413,8 @@ func _try_rope() -> bool:
 		_rope_way = 1.0
 		# her momentum sets the rope swinging
 		var weight_at := _rope_at - HeroineView.ROPE_HANDS.y
+		rope.take_weight(_rope_at)
+		var along := rope.direction()
 		rope.ang_vel += velocity.dot(Vector2(along.y, -along.x)) / weight_at * 0.8
 		rope.rider_at = _rope_at
 		rope.weight_at = weight_at
