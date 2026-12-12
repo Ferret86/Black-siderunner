@@ -8,7 +8,7 @@ const MODEL_PATH := "res://art/heroine/heroine.glb"
 const ANIM_DIR := "res://art/heroine/anims"
 ## clips made by tools/extract_anims.gd
 const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "step", "slide", "swing", "ladder", "rope", "push_l", "push_r"]
-const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0, "step": 0.12, "rope": 0.12, "push_l": 0.2, "push_r": 0.2}
+const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0, "step": 0.12, "rope": 0.12, "push_l": 0.34, "push_r": 0.34}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
@@ -44,7 +44,7 @@ const HAIR_LAG := 0.0012              # how far a jolt throws them, pixels per p
 const HAIR_SPRING := 160.0
 const HAIR_DAMP := 11.0
 const HAIR_MAX := 9.0                 # pixels
-const PUSH_TIME := 0.2               # seconds to get into the pushing pose
+const PUSH_TIME := 0.34              # seconds to get into the pushing pose
 const PUSH_STEP := 44.0              # pixels a planted foot is left behind before it is dragged after her
 const PUSH_PLANTED := 0.74           # share of a step the foot is on the ground
 const PUSH_LIFT := 6.0               # pixels a foot is lifted on its way forward
@@ -654,6 +654,7 @@ func _play(anim: String, duration: float) -> void:
 	if _anim == null or anim == _current:
 		return
 	var was_airborne := _current == "fall" or _current == "jump"
+	var left_crate := _current.begins_with("push") and not anim.begins_with("push")
 	_current = anim
 	if not _anim.has_animation("game/" + anim):
 		return
@@ -664,7 +665,8 @@ func _play(anim: String, duration: float) -> void:
 		_anim.play("game/land", BLEND["land"])
 		_anim.queue("game/idle")
 		return
-	_anim.play("game/" + anim, BLEND.get(anim, 0.15), speed)
+	# out of the pushing pose she straightens up, she does not snap out of it
+	_anim.play("game/" + anim, maxf(BLEND.get(anim, 0.15), 0.3 if left_crate else 0.0), speed)
 	if anim == "climb":
 		_anim.advance(0.0)       # pose and anchor must change in the same frame
 

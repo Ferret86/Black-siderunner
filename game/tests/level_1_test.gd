@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_check(level.falls == 0, "without falling")
 	_check(gate_opened and gate_shut_again, "the gate opens while she stands on the plate and shuts when she walks on")
 	await _climb_out_of_dip()
+	await _spikes_and_edges()
 	print("RESULT: %s" % ("ALL PASSED" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -45,6 +46,33 @@ func _tap(action: String) -> void:
 	await physics_frame
 	await physics_frame
 	Input.action_release(action)
+
+
+## Walking into the spikes costs a fall and puts her back at the checkpoint;
+## the crate cannot be shoved off the terrace into the dip.
+func _spikes_and_edges() -> void:
+	var falls: int = level.falls
+	level.reached = 0
+	player.respawn(Vector2(2900, -67))
+	Input.action_press("move_right")
+	for i in 60:
+		await physics_frame
+		if level.falls > falls:
+			break
+	Input.action_release("move_right")
+	await physics_frame
+	_check(level.falls == falls + 1 and absf(player.global_position.x - 2900.0) < 150.0,
+			"spikes cost a fall and put her back at the checkpoint (falls %d, at %s)" % [level.falls - falls, player.global_position.round()])
+	var crate: Crate = level.get_tree().get_nodes_in_group("crate")[0]
+	crate.global_position = Vector2(6900, -1100 - Crate.SIZE * 0.5)
+	player.respawn(Vector2(7000, -1100 - 67))
+	Input.action_press("move_left")
+	for i in 400:
+		await physics_frame
+	Input.action_release("move_left")
+	_check(crate.global_position.y < -1100.0 and crate.global_position.x >= 6700.0 + Crate.SIZE * 0.5 - 1.0,
+			"the crate stops at the edge of the terrace (at %s)" % crate.global_position.round())
+	crate.reset()
 
 
 ## Falling into the dip under the first ring must cost nothing: she gets out again.
@@ -113,7 +141,7 @@ func _play() -> void:
 			Player.State.GROUND:
 				if on_floor:
 					# jumps: the two gaps, the two ledges, into the rope over the pit
-					for edge: float in [1480.0, 2480.0, 3180.0, 3590.0, 4275.0]:
+					for edge: float in [1480.0, 2480.0, 2850.0, 3180.0, 3590.0, 4275.0]:
 						if p.x > edge and p.x < edge + 25.0:
 							jump_frames = 24          # a full jump: the key is held
 					if p.y < -500.0 and p.y > -700.0 and p.x > 5370.0 and p.x < 5500.0:

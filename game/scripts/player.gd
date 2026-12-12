@@ -221,7 +221,7 @@ func _ground(delta: float, dir: float) -> void:
 	# walking against a crate shoves it along: both move at the crate's pace in the same tick
 	var crate := _crate_ahead()
 	if crate and dir != 0.0:
-		velocity.x = dir * Crate.PUSH_SPEED if crate.push(dir, delta) else 0.0
+		velocity.x = dir * crate.speed if crate.push(dir, delta) else 0.0
 	move_and_slide()
 	if state == State.GROUND and not is_on_floor():
 		state = State.AIR

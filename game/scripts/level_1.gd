@@ -1,7 +1,7 @@
 extends LevelBase
 ## Area 1, level 1: the way to the ruin. Grey boxes only.
 ## Teaches, in this order: running and steps, jumping a gap (first a harmless
-## one), ledges, the hanging rope (swing across, then climb), the grappling hook
+## one), spikes, ledges, the hanging rope (swing across, then climb), the grappling hook
 ## (first one ring over a harmless dip), a crate on a pressure plate that opens
 ## a gate, and last the chasm with two rings.
 
@@ -35,6 +35,7 @@ func _init() -> void:
 	anchors = [Vector2(6400, -1460), Vector2(8360, -1460), Vector2(8780, -1460)]
 	checkpoints = [Vector2(2900, 0), Vector2(4150, -540), Vector2(5020, -540), Vector2(5750, -1100),
 			Vector2(6850, -1100), Vector2(7900, -1100)]
+	spikes = [Rect2(2990, -26, 80, 26)]           # right after the first checkpoint: a miss costs little
 	crates = [Vector2(7420, -1100)]
 	doors = [Rect2(7698, -1400, 44, 300)]
 	plates = [[Vector2(7100, -1100), 0]]         # she crosses it first and sees the gate open and shut
@@ -42,7 +43,8 @@ func _init() -> void:
 	signs = [
 		[Vector2(-150, 0), "A / D  laufen"],
 		[Vector2(1250, -128), "Leertaste  springen"],
-		[Vector2(3050, 0), "Gegen die Kante springen,\ndann W zum Hochziehen"],
+		[Vector2(2640, 0), "Stacheln:  drüberspringen"],
+		[Vector2(3210, 0), "Gegen die Kante springen,\ndann W zum Hochziehen"],
 		[Vector2(4150, -540), "Ins Seil springen.  A / D  Schwung holen,\nLeertaste  abspringen"],
 		[Vector2(5200, -540), "W / S  am Seil klettern"],
 		[Vector2(5900, -1100), "E  Wurfhaken werfen, dann loslaufen.\nIm Schwung nach vorn  Leertaste"],

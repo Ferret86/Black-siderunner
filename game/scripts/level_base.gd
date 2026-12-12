@@ -23,6 +23,7 @@ var signs := []                               # [point on the ground, text]
 var crates: Array[Vector2] = []               # points on the ground where a crate stands
 var doors: Array[Rect2] = []                  # gates that open while one of their plates is pressed
 var plates := []                              # [point on the ground, index of the door it opens]
+var spikes: Array[Rect2] = []                 # x, y (tips), width, height; touching them costs a fall
 var help := ""
 
 var player: Player
@@ -119,6 +120,9 @@ func _physics_process(delta: float) -> void:
 	if at.y > kill_y:
 		falls += 1
 		_restart()
+	elif _on_spikes(at):
+		falls += 1
+		_restart()
 	elif Input.is_action_just_pressed("restart"):
 		_restart()
 	_work_doors(delta)
@@ -180,6 +184,15 @@ func _on_plate(feet: Vector2, half_width: float, plate: Vector2) -> bool:
 			and feet.x - half_width < plate.x + PLATE_WIDTH * 0.5
 
 
+## Does her body reach into a bed of spikes? The tips' outermost pixels forgive.
+func _on_spikes(at: Vector2) -> bool:
+	var body := Rect2(at - Player.SIZE * 0.5, Player.SIZE).grow(-6.0)
+	for rect in spikes:
+		if body.intersects(rect.grow_individual(-4.0, -6.0, -4.0, 0.0)):
+			return true
+	return false
+
+
 func _near(at: Vector2, mark: Vector2) -> bool:
 	return absf(at.x - mark.x) < MARK_REACH.x and at.y < mark.y and at.y > mark.y - MARK_REACH.y
 
@@ -192,6 +205,14 @@ func _draw() -> void:
 	for rect in blocks:
 		draw_rect(rect, BLOCK_COLOR)
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 6)), EDGE_COLOR)
+	for rect in spikes:
+		var count := maxi(int(rect.size.x / 20.0), 1)
+		var wide := rect.size.x / count
+		for i in count:
+			var left := rect.position.x + wide * i
+			draw_colored_polygon(PackedVector2Array([Vector2(left, rect.end.y), Vector2(left + wide * 0.5, rect.position.y),
+					Vector2(left + wide, rect.end.y)]), Color(0.78, 0.8, 0.84))
+			draw_line(Vector2(left + wide * 0.5, rect.position.y), Vector2(left + wide, rect.end.y), Color(0.45, 0.47, 0.52), 2.0)
 	for point in anchors:
 		draw_circle(point, 14, ROPE_COLOR)
 		draw_circle(point, 7, BLOCK_COLOR)

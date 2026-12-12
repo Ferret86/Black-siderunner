@@ -1,15 +1,19 @@
 class_name Crate
 extends CharacterBody2D
-## A heavy crate. The heroine pushes it by walking against it; it falls when the
-## ground ends and she can stand on it.
+## A heavy crate. The heroine pushes it by walking against it; it gets going
+## slowly, stays on solid ground unless may_fall is set, and she can stand on it.
 
 const SIZE := 96.0
-const PUSH_SPEED := 70.0           # pixels per second she shoves it along
+const PUSH_SPEED := 70.0           # top speed
+const PUSH_START := 260.0          # pixels per second² it gets going: it is heavy
 const GRAVITY := 2400.0
 const COLOR := Color(0.55, 0.42, 0.28)
 
 var start := Vector2.ZERO          # where the level put it; it comes back here on a restart
+var may_fall := false              # may be pushed over an edge
+var speed := 0.0                   # how fast it is being shoved right now
 var _fall := 0.0
+var _pushed := false
 
 
 func _ready() -> void:
@@ -25,18 +29,27 @@ func _ready() -> void:
 func reset() -> void:
 	position = start
 	_fall = 0.0
+	speed = 0.0
 
 
 ## Shoves the crate sideways (side -1 or 1). False if something is in the way.
 func push(side: float, delta: float) -> bool:
-	var step := Vector2(side * PUSH_SPEED * delta, 0.0)
-	if test_move(global_transform, step):
+	speed = minf(speed + PUSH_START * delta, PUSH_SPEED)
+	var step := Vector2(side * speed * delta, 0.0)
+	# it stays on solid ground: no push once its leading edge has reached a drop
+	var ahead := global_transform.translated(step + Vector2(side * SIZE, 0.0))
+	if test_move(global_transform, step) or not (may_fall or test_move(ahead, Vector2(0.0, 6.0))):
+		speed = 0.0
 		return false
 	global_position += step
+	_pushed = true
 	return true
 
 
 func _physics_process(delta: float) -> void:
+	if not _pushed:
+		speed = 0.0
+	_pushed = false
 	_fall = minf(_fall + GRAVITY * delta, 1500.0)
 	if move_and_collide(Vector2(0.0, _fall * delta)):
 		_fall = 0.0

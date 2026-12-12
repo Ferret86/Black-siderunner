@@ -212,7 +212,7 @@ Noch offen:
 `game/scenes/level_1.tscn` – „1-1 Der Weg zur Ruine“, nur graue Platzhalter. Startet als Hauptszene;
 F1 wechselt zur Testbahn. Übersicht: `docs/preview/level_1_uebersicht.png`.
 
-Reihenfolge: Laufen und Stufen → harmloser Graben → offene Lücke → zwei Kanten → Seil über der Grube
+Reihenfolge: Laufen und Stufen → harmloser Graben → offene Lücke → Stacheln → zwei Kanten → Seil über der Grube
 (schwingen) → langes Seil an der Klippe (klettern) → ein Hakenring über einer harmlosen Senke →
 Druckplatte, Kiste und Tor → Schlucht mit zwei Hakenringen → Ziel.
 Sechs Kontrollpunkte; R setzt zum letzten zurück (Kisten kehren an ihren Platz zurück); Uhr und Sturzzähler laufen mit.
@@ -233,5 +233,10 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Füße werden in kleinen Schritten nachgezogen. Vorschau: `docs/preview/heldin_schieben.gif`.
   Die Pose ist ein einzelnes Standbild; die Anstrengung (Rücken stemmt mit jedem Schritt, Schultern wiegen,
   Kopf nickt, schweres Atmen) wird im Spiel dazugerechnet. Kisten bewegen sich mit 70 px/s.
-  Offen: kein echter Schiebe-Clip; Übergang vom Laufen ist abrupt.
+  Die Kiste kommt langsam in Gang und bleibt auf festem Boden (kein Schieben über eine Kante, außer
+  `may_fall` ist gesetzt). Übergänge in die Pose und heraus dauern rund 0,3 s.
+  Offen: kein echter Schiebe-Clip.
+- Stacheln (erste Falle aus Gebiet 1): Liste `spikes` in `level_base.gd`; Berühren kostet einen Sturz und
+  setzt zum Kontrollpunkt zurück. Noch ohne Treffer-Reaktion der Heldin. Vorschau: `docs/preview/level_1_stacheln.gif`.
+  Die Übersicht `level_1_uebersicht.png` zeigt die Stacheln noch nicht.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.
