@@ -4,7 +4,7 @@ extends CharacterBody2D
 ## ground ends and she can stand on it.
 
 const SIZE := 96.0
-const PUSH_SPEED := 150.0          # pixels per second she shoves it along
+const PUSH_SPEED := 110.0          # pixels per second she shoves it along
 const GRAVITY := 2400.0
 const COLOR := Color(0.55, 0.42, 0.28)
 

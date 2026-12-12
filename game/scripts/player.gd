@@ -182,6 +182,13 @@ func _physics_process(delta: float) -> void:
 		_view.set_rope_climb(_rope.angle, _rope_phase, _rope_rate)
 	else:
 		_view.set_rope(on_rope, hook_at.global_position if hook_at else Vector2.ZERO, velocity, facing, hook_at != null)
+	var crate := _crate_ahead()
+	if crate:
+		var at := crate.global_position + Vector2(-facing * Crate.SIZE * 0.5, 0.0)
+		at.y = maxf(crate.global_position.y - Crate.SIZE * 0.5 + 16.0, global_position.y + SIZE.y * 0.5 - 92.0)
+		_view.set_push(true, at, facing)
+	else:
+		_view.set_push(false)
 	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
 	if hook_at:
@@ -222,6 +229,20 @@ func _ground(delta: float, dir: float) -> void:
 	if state == State.GROUND and not is_on_floor():
 		state = State.AIR
 		_coyote = COYOTE_TIME
+
+
+## The crate she is leaning against: right in front of her on the same floor,
+## while she walks towards it.
+func _crate_ahead() -> Crate:
+	if state != State.GROUND or not is_on_floor() or Input.get_axis("move_left", "move_right") * facing <= 0.0:
+		return null
+	for node in get_tree().get_nodes_in_group("crate"):
+		var crate := node as Crate
+		var off := crate.global_position - global_position
+		if off.x * facing > 0.0 and absf(off.x) < (SIZE.x + Crate.SIZE) * 0.5 + 6.0 \
+				and absf(off.y) < (SIZE.y + Crate.SIZE) * 0.5 - 8.0:
+			return crate
+	return null
 
 
 ## Starts the stride up a low step when one is right ahead.
