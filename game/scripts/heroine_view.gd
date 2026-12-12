@@ -44,7 +44,7 @@ const HAIR_LAG := 0.0012              # how far a jolt throws them, pixels per p
 const HAIR_SPRING := 160.0
 const HAIR_DAMP := 11.0
 const HAIR_MAX := 9.0                 # pixels
-const PUSH_LEAN := 0.8               # radians she leans into a crate
+const PUSH_LEAN := 0.88              # radians she leans into a crate
 const PUSH_FEET := 78.0              # pixels from the crate's face back to the line her body leans on
 const PUSH_DROP := -2.0              # pixels she goes down into her knees
 const PUSH_TIME := 0.24              # seconds to get into the lean
@@ -53,9 +53,9 @@ const PUSH_FRONT := 30.0             # where a foot is set down, pixels behind t
 const PUSH_STRIDE := 74.0            # pixels a planted foot is left behind before it is lifted
 const PUSH_PLANTED := 0.68           # share of a step the foot is on the ground
 const PUSH_LIFT := 9.0               # pixels a foot is lifted on its way forward
-const PUSH_TWIST := 0.26             # radians each of three back joints turns the leading shoulder forward
+const PUSH_TWIST := 0.42             # radians each of three back joints turns the leading shoulder forward
 const PUSH_SHOULDER := 7.0           # pixels from the shoulder joint to the crate it presses on
-const PUSH_HEAD := 16.0              # pixels from the middle of her head to the crate, at least
+const PUSH_HEAD := 14.0              # pixels from the middle of her head to the crate, at least
 const PUSH_PALM := 3.0               # pixels from the middle of the palm to the crate it lies on
 const ANKLE := 8.0                   # pixels from the sole to the ankle joint
 const LEG_BONES := [["LeftUpLeg", "LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg", "RightFoot"]]
@@ -118,6 +118,7 @@ var _push := 0.0                     # 0..1: how far she is into that lean
 var _push_side := 1.0
 var _push_hands := Vector2.ZERO      # where her hands lie on the crate, global pixels
 var _push_fix := 0.0                 # pixels the figure is moved so that the shoulder lies on the crate
+var push_gaps := Vector2.ZERO        # for tests: pixels from shoulder joint (x) and head middle (y) to the crate
 var _push_walk := 0.0                # where the heavy steps stand, in whole steps of one foot
 var _offset := Vector2.ZERO          # extra shift of the figure while on a ledge
 
@@ -316,16 +317,20 @@ func _push_pose() -> void:
 	# the chest turns to the viewer, which brings the far shoulder to the front
 	for n in ["Spine", "Spine01", "Spine02"]:
 		_turn_bone(n, Vector3.UP, -PUSH_TWIST * _push_side * w)
-	# her face stays turned to the viewer, the head held up against the lean
-	_bend("neck", -0.6 * w)
-	_bend("Head", -0.4 * w)
+	# her face stays turned to the viewer; neck and head stand upright on the
+	# screen, tilted a little away from the crate so that the shoulder is in front
 	var head := _skeleton.find_bone("Head")
-	if head >= 0:
-		var to_skel := (_skeleton.global_transform.basis.inverse()).orthonormalized()
-		var looks := _skeleton.get_bone_global_pose(head).basis.orthonormalized() \
-				* (_skeleton.get_bone_global_rest(head).basis.orthonormalized().inverse() * Vector3.BACK)
-		var wanted := to_skel * Vector3(_push_side * 0.35, -0.1, 1.0).normalized()
-		_aim(head, looks, looks.normalized().slerp(wanted.normalized(), w))
+	var to_skel := _skeleton.global_transform.basis.inverse().orthonormalized()
+	for part in [["neck", 0.75, 0.6], ["Head", 0.3, 0.3]]:
+		var b := _skeleton.find_bone(part[0])
+		if b < 0:
+			continue
+		var up2 := Vector2.UP.rotated(-_push_side * part[1] - global_rotation)
+		var up := Vector3(up2.x, -up2.y, 0.0)
+		var face := Vector3(_push_side * part[2], 0.0, 1.0)
+		face = (face - up * face.dot(up)).normalized()
+		var wanted := to_skel * Basis(up.cross(face), up, face) * _skeleton.get_bone_global_rest(b).basis.orthonormalized()
+		_set_bone_basis(b, _skeleton.get_bone_global_pose(b).basis.orthonormalized().slerp(wanted.orthonormalized(), w))
 	var near := 1 if _target_yaw > 0.0 else 0
 	var floor_y := (get_parent() as Node2D).global_position.y + _base_y + PIXEL_HEIGHT * 0.5
 	for leg in 2:
@@ -354,13 +359,16 @@ func _push_pose() -> void:
 		var gap := (_push_hands.x - _to_screen(_skeleton.get_bone_global_pose(lead).origin).x) * _push_side - PUSH_SHOULDER
 		gap = minf(gap, (_push_hands.x - _to_screen(crown.origin + crown.basis.orthonormalized().y * 10.0).x) * _push_side - PUSH_HEAD)
 		_push_fix += gap * _push_side * 0.5
+		push_gaps = Vector2((_push_hands.x - _to_screen(_skeleton.get_bone_global_pose(lead).origin).x) * _push_side,
+				(_push_hands.x - _to_screen(crown.origin + crown.basis.orthonormalized().y * 10.0).x) * _push_side)
 	# both palms lie flat on the crate, fingers up, below the shoulder
 	var up2 := Vector2.UP.rotated(-global_rotation)
 	var up := (_skeleton.global_transform.basis.inverse() * Vector3(up2.x, -up2.y, 0.0)).normalized()
 	var palm_at := _push_hands - Vector2(_push_side * PUSH_PALM, 0.0)
 	for turn in 2:
-		_reach(1 - near, palm_at + Vector2(0.0, 18.0), -0.1, Vector3(0.3 if near == 1 else -0.3, -0.7, -1.0), w)
-		_reach(near, palm_at + Vector2(0.0, 6.0), 0.1, Vector3(-0.4 if near == 1 else 0.4, -0.8, -0.8), w)
+		# the arm of the pressing shoulder lies along the crate, the other hand braces lower down
+		_reach(1 - near, palm_at + Vector2(0.0, 40.0), -0.12, Vector3(0.2 if near == 1 else -0.2, -0.3, -1.0), w)
+		_reach(near, palm_at + Vector2(0.0, 24.0), 0.12, Vector3(-0.4 if near == 1 else 0.4, -0.8, -0.8), w)
 		for arm in 2:
 			var hand := _skeleton.find_bone(ARM_BONES[arm][2])
 			if hand >= 0:
