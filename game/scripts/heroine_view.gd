@@ -39,6 +39,11 @@ const HAND_GAP := 11.0               # pixels between her two hands on the grapp
 const ONE_HAND_REACH := 40.0         # pixels from shoulder to hand when she holds the rope standing
 const GRIP_TIME := 0.14              # seconds the arms take to get to the rope
 const HANG_GIVE := 8.0               # pixels her arms give on the grappling rope
+const HAIR_TRAIL := 0.012             # seconds the hair tips hang behind a steady movement
+const HAIR_LAG := 0.0012              # how far a jolt throws them, pixels per px/s²
+const HAIR_SPRING := 160.0
+const HAIR_DAMP := 11.0
+const HAIR_MAX := 9.0                 # pixels
 const HAND_REACH := 0.06             # metres from the wrist to the palm
 const LEDGE_FOLLOW := 18.0
 const OUTLINE_ENABLED := false       # dark contour line around the figure
@@ -79,6 +84,12 @@ var _hang_speed := 0.0
 var _on_rope := false                # holding a hanging rope with hands and feet
 var _rope_phase := 0.0
 var _rope_rate := 0.0
+var _toon_mats: Array[ShaderMaterial] = []
+var _head_bone := -1
+var _hair := Vector2.ZERO            # pixels the hair tips trail off their place
+var _hair_speed := Vector2.ZERO
+var _head_at := Vector2.ZERO         # where the head was a tick ago, global pixels
+var _head_speed := Vector2.ZERO
 var _rope_rest := 0.0                # 0..1: how much she has settled into holding still on the rope
 var _rest_time := 0.0
 var _rope_hold := 0.0                # 0..1: how firmly the figure is locked to the hanging rope
@@ -234,6 +245,7 @@ func _after_pose() -> void:
 		_swing_body()
 	_rest_on_rope()
 	_hold_rope()                              # last: nothing may move the hands off the rope again
+	_show_hair()
 
 
 func _swing_body() -> void:
@@ -413,7 +425,41 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	_hang += _hang_speed * delta
 	position = _lean_pivot + (Vector2(0.0, _base_y + _dip + _hang) + _offset - _lean_pivot).rotated(_lean)
 	_place_grip(delta)
+	_move_hair(delta)
 	_recenter()
+
+
+## The hair is a weight on a spring behind the head: it trails when she runs,
+## is left behind when she starts or turns, and swings on when she stops.
+func _move_hair(delta: float) -> void:
+	if _head_bone < 0 or delta <= 0.0:
+		return
+	var joint := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone).origin
+	var k := PIXEL_HEIGHT / MODEL_HEIGHT
+	var head := global_transform * (_sprite.position + Vector2(joint.x, -(joint.y - MODEL_HEIGHT * 0.5)) * k)
+	var speed := (head - _head_at) / delta
+	if speed.length() > 4000.0:                 # she was put somewhere else: nothing to trail
+		speed = Vector2.ZERO
+		_head_speed = Vector2.ZERO
+	var push := (speed - _head_speed) / delta
+	_head_at = head
+	_head_speed = speed
+	var rest := (-speed * HAIR_TRAIL).limit_length(HAIR_MAX * 0.6)
+	_hair_speed += ((rest - _hair) * HAIR_SPRING - _hair_speed * HAIR_DAMP - push * HAIR_LAG) * delta
+	_hair = (_hair + _hair_speed * delta).limit_length(HAIR_MAX)
+
+
+## Hands the hair's sway to the shader, in the skeleton's own space (cm).
+func _show_hair() -> void:
+	if _head_bone < 0 or _toon_mats.is_empty():
+		return
+	var head := _skeleton.get_bone_global_pose(_head_bone)
+	var local := _hair.rotated(-global_rotation) / (PIXEL_HEIGHT / MODEL_HEIGHT)
+	var sway := _skeleton.global_transform.basis.inverse() * Vector3(local.x, -local.y, 0.0)
+	for mat in _toon_mats:
+		mat.set_shader_parameter("head_pos", head.origin)
+		mat.set_shader_parameter("head_inv", head.basis.orthonormalized().inverse())
+		mat.set_shader_parameter("hair_sway", sway)
 
 
 ## Decides where the hand holds the grappling rope and how firmly.
@@ -502,6 +548,7 @@ func _load_model() -> void:
 		if not skeletons.is_empty():
 			_skeleton = skeletons[0] as Skeleton3D
 			_hips_bone = _skeleton.find_bone("Hips")
+			_head_bone = _skeleton.find_bone("Head")
 			for bone_name in ["LeftHand", "RightHand"]:
 				var b := _skeleton.find_bone(bone_name)
 				if b >= 0:
@@ -576,6 +623,7 @@ func _apply_toon(root: Node) -> void:
 				line.shader = OUTLINE
 				mat.next_pass = line
 			mesh.set_surface_override_material(i, mat)
+			_toon_mats.append(mat)
 
 
 ## Simple figure from basic shapes, used until the real model exists.

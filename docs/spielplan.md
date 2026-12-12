@@ -155,7 +155,7 @@ Bekannte Lücken:
 
 - Der Stufen-Clip ist für 64 px hohe Stufen gebaut; andere Höhen sind ungeprüft.
 - Niedrige Kanten, die sie ohne Hängen direkt erklimmt, nutzen noch den Hochzieh-Clip.
-- Haare und Ausrüstung schwingen nicht nach (dafür fehlen dem Modell Gelenke).
+- Die Haare am Hinterkopf schwingen nach (per Shader, ohne Gelenke); Ausrüstung und der vordere Zopf noch nicht.
 
 **Umgebung:** Hintergrundebenen und Level-Bausteine werden mit dem Konzeptbild als
 Stilvorlage erzeugt und von Hand zusammengesetzt. Bilderzeugung kostet Credits und
@@ -206,3 +206,20 @@ Noch offen:
 
 1. Name der Heldin und Titel des Spiels.
 2. Die optionalen Punkte aus 2f.
+
+## 4b. Erstes Level (Graubox)
+
+`game/scenes/level_1.tscn` – „1-1 Der Weg zur Ruine“, nur graue Platzhalter. Startet als Hauptszene;
+F1 wechselt zur Testbahn. Übersicht: `docs/preview/level_1_uebersicht.png`.
+
+Reihenfolge: Laufen und Stufen → harmloser Graben → offene Lücke → zwei Kanten → Seil über der Grube
+(schwingen) → langes Seil an der Klippe (klettern) → Schlucht mit zwei Hakenringen → Tor.
+Vier Kontrollpunkte; R setzt zum letzten zurück; Uhr und Sturzzähler laufen mit.
+
+- Level werden aus Listen gebaut (`game/scripts/level_base.gd`): Blöcke, Seile, Hakenringe,
+  Kontrollpunkte, Ziel, Schilder. Ein neues Level ist eine Datei wie `game/scripts/level_1.gd`.
+- `game/tests/level_1_test.gd` spielt das Level automatisch vom Start bis zum Tor (rund 35 s, ohne Sturz).
+  Nach jeder Änderung an Level oder Bewegung laufen lassen.
+- Offen: Der Wurfhaken wird nicht gefahrlos eingeführt (gleich die Schlucht mit zwei Ringen);
+  Rätsel, Fallen und Tiere aus Gebiet 1 fehlen noch.
+
