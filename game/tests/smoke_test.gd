@@ -84,7 +84,7 @@ func _test_steps() -> void:
 	Input.action_press("move_right")
 	var slowest := 9999.0
 	var stepped := false
-	for i in 145:
+	for i in 105:
 		await physics_frame
 		if player.state == Player.State.STEP:
 			stepped = true
@@ -93,7 +93,7 @@ func _test_steps() -> void:
 	Input.action_release("move_right")
 	_check(stepped and absf(player.global_position.y + 128.0 + 66.0) < 4.0,
 			"runs up both 64 px steps in stride (pos=%s)" % player.global_position)
-	_check(slowest > Player.MAX_SPEED * 0.1 and slowest < Player.MAX_SPEED * 0.25,
+	_check(slowest > Player.MAX_SPEED * 0.25 and slowest < Player.MAX_SPEED * 0.45,
 			"labours up the steps without stopping (slowest %.0f px/s)" % slowest)
 
 
