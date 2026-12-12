@@ -214,10 +214,30 @@ func _make_step(paths: Dictionary) -> void:
 	var hips := sk.find_bone("Hips")
 	var pos_track := out.add_track(Animation.TYPE_POSITION_3D)
 	out.track_set_path(pos_track, paths[hips])
+	# The run twists the trunk with every stride. On a back bent as far as here that twist
+	# lifts one shoulder out of the silhouette, so the trunk is held at the stride's average.
+	var trunk := ["Hips", "Spine02", "Spine01", "neck", "LeftShoulder", "RightShoulder"]
+	var level := {}
+	for n: String in trunk:
+		var sum := Vector4.ZERO
+		var first := Quaternion.IDENTITY
+		for k in 24:
+			_apply(run, run.length * k / 24.0)
+			var q := sk.get_bone_pose_rotation(sk.find_bone(n))
+			if k == 0:
+				first = q
+			elif q.dot(first) < 0.0:
+				q = -q
+			sum += Vector4(q.x, q.y, q.z, q.w)
+		level[n] = Quaternion(sum.x, sum.y, sum.z, sum.w).normalized()
 	var steps := int(round(STEP_TIME * STEP_FPS))
 	for i in steps + 1:
 		var u := float(i) / steps
 		_apply(run, fposmod(rear_t + run_span * u, run.length))
+		var steady := smoothstep(0.08, 0.32, u) * (1.0 - smoothstep(0.72, 0.96, u))
+		for n: String in trunk:
+			var bone := sk.find_bone(n)
+			sk.set_bone_pose_rotation(bone, sk.get_bone_pose_rotation(bone).slerp(level[n], steady))
 		var body := _step_body(u)
 		# sink into the lead leg as it takes the weight, lean into the push
 		var load_up := smoothstep(0.15, 0.36, u) * (1.0 - smoothstep(0.64, 0.97, u))
@@ -225,12 +245,15 @@ func _make_step(paths: Dictionary) -> void:
 		var drive := _bump(u, 0.34, 0.62, 1.0)        # ... and thrown forward and up with it
 		var open_up := _bump(u, 0.6, 0.84, 1.0)       # chest comes up as she arrives on top
 		sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + Vector3(0, -9.0 * load_up, 5.0 * load_up))
-		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(20.0) * load_up))
-		# the back rounds over the leading knee and twists into the push, then straightens
+		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(36.0) * load_up))
+		# the back rounds over the leading knee, then straightens (no twist: on a back
+		# bent this far it lifts one shoulder out of the silhouette)
 		for n in ["Spine02", "Spine01"]:          # the run clip does not key "Spine"
-			var curl := deg_to_rad(13.0) * load_up - deg_to_rad(5.0) * open_up
-			var twist := deg_to_rad(6.0) * load_up - deg_to_rad(3.0) * open_up
-			_turn(sk.find_bone(n), Quaternion(Vector3.UP, twist) * Quaternion(Vector3.RIGHT, curl))
+			var curl := deg_to_rad(5.0) * load_up - deg_to_rad(5.0) * open_up
+			_turn(sk.find_bone(n), Quaternion(Vector3.RIGHT, curl))
+		# level whatever tilt is left between the shoulders
+		var across := _pos("LeftArm") - _pos("RightArm")
+		_turn(sk.find_bone("Spine02"), Quaternion(Vector3.BACK, -atan2(across.y, across.x) * steady))
 		# eyes on the edge while the foot goes up, then ahead again
 		var look := deg_to_rad(14.0) * _bump(u, 0.0, 0.2, 0.42) - deg_to_rad(20.0) * load_up \
 				- deg_to_rad(6.0) * open_up
@@ -249,16 +272,21 @@ func _make_step(paths: Dictionary) -> void:
 			var free := {}
 			for n: String in ARMS[h]:
 				free[n] = sk.get_bone_pose_rotation(sk.find_bone(n))
-			var out_x := 19.0 if h == 0 else -17.0
-			var palm := Vector3(out_x, 7.0, plant + (15.0 if h == 0 else 22.0)) - body
-			_place(ARMS[h], palm, Vector3(signf(out_x) * 0.5, 0.3, -1.0), 1.0, 0.0, 1.0, 0.97)
+			var out_x := 21.0 if h == 0 else -20.0
+			var palm := Vector3(out_x, 7.0, plant + (24.0 if h == 0 else 32.0)) - body
+			_place(ARMS[h], palm, Vector3(signf(out_x) * 1.0, -0.2, -0.35), 1.0, 0.0, 1.0, 0.97)
 			for n: String in ARMS[h]:
 				var bone := sk.find_bone(n)
 				sk.set_bone_pose_rotation(bone, (free[n] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), prop))
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
 			var target: Vector3 = _key(lead if s == 0 else trail, u) - body
-			_place(LEGS[s], target, Vector3(side * 0.15, 0.8, 1.0), 1.0, 0.0, 1.0, 0.995)
+			var knee := Vector3(side * 0.15, 0.8, 1.0)
+			if s == 0:
+				# folded this tightly the leading knee would poke up past her back:
+				# it goes out to the side of the chest instead
+				knee = knee.lerp(Vector3(side * 1.0, 0.25, 0.75), steady)
+			_place(LEGS[s], target, knee, 1.0, 0.0, 1.0, 0.995)
 		for b: int in paths:
 			out.rotation_track_insert_key(rot_track[b], u * STEP_TIME, sk.get_bone_pose_rotation(b))
 		out.position_track_insert_key(pos_track, u * STEP_TIME, sk.get_bone_pose_position(hips))
