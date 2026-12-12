@@ -11,8 +11,9 @@ const MAX_ANGLE := 1.05            # radians; pushing does nothing beyond this
 const LINK := 14.0                 # length of one link of the chain, pixels
 const STEPS := 3                   # the chain is moved in thirds of a tick: it stretches less
 const SOLVER_PASSES := 12
-const AIR_DRAG := 0.6              # share of a link's speed lost per second
+const AIR_DRAG := 1.4              # share of a link's speed lost per second
 const TENSION := 0.12               # how fast a load straightens the rope, per step
+const MAX_BEND := 0.22              # radians a rope can turn over one link
 const BREEZE := 26.0               # a faint draught keeps the free rope alive
 const COLOR := Color(0.9, 0.8, 0.55)
 
@@ -153,6 +154,30 @@ func _move_links(delta: float) -> void:
 					_tie(i, line * rider_at, rider_at - _along[i])
 				elif _along[i] > feet and _along[i - 1] <= feet:
 					_tie(i, line * feet, _along[i] - feet)
+
+		# a rope has some body: it curves, it never folds at a point - not at
+		# her feet either, where it leaves in the direction she holds it
+		var from := Vector2.ZERO
+		var heading := Vector2.ZERO            # zero: free to turn, as at the top
+		for i in range(1, last + 1):
+			if _held[i] == 1:
+				from = _at[i]
+				heading = line
+				continue
+			if ridden and _along[i] > feet and _along[i - 1] <= feet:
+				from = line * feet
+				heading = line
+			var link := _at[i] - from
+			var size := link.length()
+			if size > 0.001:
+				if heading != Vector2.ZERO:
+					var bend := heading.angle_to(link)
+					var most := MAX_BEND * size / LINK
+					if absf(bend) > most:
+						link = heading.rotated(signf(bend) * most) * size
+						_at[i] = from + link
+				heading = link / size
+			from = _at[i]
 
 
 func _tie(i: int, to: Vector2, distance: float) -> void:
