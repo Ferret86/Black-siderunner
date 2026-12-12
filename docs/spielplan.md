@@ -227,7 +227,7 @@ dann muss sie die Kiste zurück auf die Platte schieben.
 - `game/tests/level_1_test.gd` spielt das Level automatisch vom Start bis zum Ziel (rund 46 s, ohne Sturz)
   und prüft Tor, Platte und den Ausstieg aus der Senke. Nach jeder Änderung an Level oder Bewegung laufen lassen.
 - Kiste schieben: Sie stemmt sich mit der Schulter dagegen (weit vorgelehnt, Gesicht immer zum Spieler, Kopf ruhig, Hände an der Kiste,
-  hinteres Bein gestreckt, kurze schwere Schritte, Füße rutschen nicht). Die Haltung entsteht im Spiel
+  ganzer Körper seitlich zur Kiste gedreht, Rücken gerade, schwere Seitschritte ohne Überkreuzen). Die Haltung entsteht im Spiel
   (`_push_pose` in `heroine_view.gd`), kein gekaufter Clip. Vorschau: `docs/preview/heldin_schieben.gif`.
   Offen: Der Übergang vom Laufen ins Stemmen ist noch etwas abrupt.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.

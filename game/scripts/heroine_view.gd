@@ -53,7 +53,8 @@ const PUSH_FRONT := 30.0             # where a foot is set down, pixels behind t
 const PUSH_STRIDE := 74.0            # pixels a planted foot is left behind before it is lifted
 const PUSH_PLANTED := 0.68           # share of a step the foot is on the ground
 const PUSH_LIFT := 9.0               # pixels a foot is lifted on its way forward
-const PUSH_TWIST := 0.42             # radians each of three back joints turns the leading shoulder forward
+const PUSH_TURN := 0.72              # share of a quarter turn her whole body turns to the viewer: she walks sideways
+const PUSH_SIDESTEP := 0.45          # share of the stride each foot covers; the feet never cross
 const PUSH_SHOULDER := 7.0           # pixels from the shoulder joint to the crate it presses on
 const PUSH_HEAD := 14.0              # pixels from the middle of her head to the crate, at least
 const PUSH_PALM := 3.0               # pixels from the middle of the palm to the crate it lies on
@@ -198,7 +199,7 @@ func set_push(on: bool, hands := Vector2.ZERO, side := 1.0) -> void:
 	if on:
 		if _push > 0.0 and side == _push_side:
 			# every foot stays where it was planted while crate and body move on
-			_push_walk += absf(hands.x - _push_hands.x) / (PUSH_STRIDE / PUSH_PLANTED)
+			_push_walk += absf(hands.x - _push_hands.x) / (PUSH_STRIDE * PUSH_SIDESTEP / PUSH_PLANTED)
 		_push_hands = hands
 		_push_side = side
 	_push_on = on
@@ -312,11 +313,7 @@ func _push_pose() -> void:
 		if b >= 0:
 			_skeleton.set_bone_pose_rotation(b, _skeleton.get_bone_pose_rotation(b).slerp(
 					_skeleton.get_bone_rest(b).basis.get_rotation_quaternion(), w))
-	_bend("Spine01", -0.05 * w)
-	_bend("Spine02", -0.05 * w)
-	# the chest turns to the viewer, which brings the far shoulder to the front
-	for n in ["Spine", "Spine01", "Spine02"]:
-		_turn_bone(n, Vector3.UP, -PUSH_TWIST * _push_side * w)
+	# the back stays straight: her whole body is turned sideways to the crate
 	# her face stays turned to the viewer; neck and head stand upright on the
 	# screen, tilted a little away from the crate so that the shoulder is in front
 	var head := _skeleton.find_bone("Head")
@@ -345,13 +342,13 @@ func _push_pose() -> void:
 			var swing := (u - PUSH_PLANTED) / (1.0 - PUSH_PLANTED)
 			back = 1.0 - smoothstep(0.0, 1.0, swing)
 			lift = sin(swing * PI)
-		# the foot left behind stands on its toes
-		var heel := smoothstep(0.35, 1.0, back) * 7.0
-		var at := Vector2(_push_hands.x - _push_side * (PUSH_FRONT + PUSH_STRIDE * back),
-				floor_y - ANKLE - heel - lift * PUSH_LIFT)
-		_step_to(leg, at, 0.09 if leg == near else -0.09, minf(w * 3.0, 1.0))   # the feet are down first
-		# the lean must not tip the soles: flat when set down, toes down when pushing off
-		_set_bone_basis(foot, Basis(Vector3.RIGHT, -PUSH_LEAN * (1.0 - 0.8 * smoothstep(0.35, 1.0, back)) * w) * flat)
+		# sideways steps: the foot nearer the crate leads, the other follows, they never cross
+		var from := 0.0 if leg == 1 - near else 1.0 - PUSH_SIDESTEP
+		var at := Vector2(_push_hands.x - _push_side * (PUSH_FRONT + PUSH_STRIDE * (from + PUSH_SIDESTEP * back)),
+				floor_y - ANKLE - lift * PUSH_LIFT)
+		_step_to(leg, at, 0.0, minf(w * 3.0, 1.0))   # the feet are down first
+		# the lean must not tip the soles
+		_set_bone_basis(foot, Basis(to_skel * Vector3.BACK, PUSH_LEAN * _push_side * w) * flat)
 	# move the whole figure until that shoulder lies on the crate; the head never gets into it
 	var lead := _skeleton.find_bone(ARM_BONES[1 - near][0])
 	if lead >= 0 and head >= 0:
@@ -367,8 +364,9 @@ func _push_pose() -> void:
 	var palm_at := _push_hands - Vector2(_push_side * PUSH_PALM, 0.0)
 	for turn in 2:
 		# the arm of the pressing shoulder lies along the crate, the other hand braces lower down
-		_reach(1 - near, palm_at + Vector2(0.0, 40.0), -0.12, Vector3(0.2 if near == 1 else -0.2, -0.3, -1.0), w)
-		_reach(near, palm_at + Vector2(0.0, 24.0), 0.12, Vector3(-0.4 if near == 1 else 0.4, -0.8, -0.8), w)
+		var elbows := _pivot.global_transform.basis.orthonormalized().inverse()
+		_reach(1 - near, palm_at + Vector2(0.0, 40.0), 0.0, elbows * Vector3(-_push_side * 0.8, -0.4, 0.3), w)
+		_reach(near, palm_at + Vector2(0.0, 24.0), 0.14, elbows * Vector3(-_push_side * 0.5, -1.0, 0.4), w)
 		for arm in 2:
 			var hand := _skeleton.find_bone(ARM_BONES[arm][2])
 			if hand >= 0:
@@ -672,7 +670,7 @@ func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> vo
 	# first, settling at the end
 	var left := absf(_target_yaw - _yaw)
 	_yaw = move_toward(_yaw, _target_yaw, (TURN_RATE * (0.35 + left / PI)) * delta)
-	_pivot.rotation.y = _yaw
+	_pivot.rotation.y = _yaw * (1.0 - PUSH_TURN * _push_weight())
 	_play("idle" if _push_on else anim, duration)      # her legs take the heavy steps themselves
 	_follow_ledge(delta, facing)
 
