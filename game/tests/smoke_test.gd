@@ -18,6 +18,7 @@ func _run() -> void:
 	player = level.player
 	await _test_run_and_jump()
 	await _test_steps()
+	await _test_rope()
 	await _test_ledge()
 	await _test_slide()
 	await _test_wall_jump()
@@ -95,6 +96,50 @@ func _test_steps() -> void:
 			"runs up both 64 px steps in stride (pos=%s)" % player.global_position)
 	_check(slowest > Player.MAX_SPEED * 0.1 and slowest < Player.MAX_SPEED * 0.25,
 			"labours up the steps without stopping (slowest %.0f px/s)" % slowest)
+
+
+func _test_rope() -> void:
+	await _reset(Vector2(-300, -67))
+	await _tap("jump")
+	var caught := false
+	for i in 40:
+		await physics_frame
+		if player.state == Player.State.ROPE:
+			caught = true
+			break
+	_check(caught, "catches the hanging rope when jumping into it")
+	var rope: Rope = get_nodes_in_group("rope")[0]
+	var from := player._rope_at
+	Input.action_press("move_up")
+	await _frames(90)
+	Input.action_release("move_up")
+	await _frames(30)
+	var top := player._rope_at
+	_check(top < from - 80.0, "climbs up the rope (%.0f -> %.0f px from the top)" % [from, top])
+	_check(Player.ROPE_REST.any(func(r: float) -> bool: return absf(r - player._rope_phase) < 0.01),
+			"comes to rest with both hands on the rope (cycle at %.2f)" % player._rope_phase)
+	Input.action_press("move_down")
+	await _frames(40)
+	Input.action_release("move_down")
+	await _frames(30)
+	_check(player._rope_at > top + 50.0, "climbs back down (%.0f px from the top)" % player._rope_at)
+	var early := 0.0
+	var late := 0.0
+	Input.action_press("move_right")
+	for i in 420:
+		await physics_frame
+		if i < 120:
+			early = maxf(early, absf(rope.angle))
+		late = maxf(late, absf(rope.angle))
+	Input.action_release("move_right")
+	_check(late > 0.5 and early < late * 0.7,
+			"works up a swing little by little (%.2f rad after 2 s, %.2f after 7 s)" % [early, late])
+	_check(player.state == Player.State.ROPE and absf(player.global_position.distance_to(rope.point_at(rope.weight_at))) < 1.0,
+			"stays on the rope while it swings")
+	await _tap("jump")
+	await _frames(4)
+	_check(player.state == Player.State.AIR and rope.rider_at == 0.0, "jump lets go of the rope")
+	await _frames(60)
 
 
 func _test_ledge() -> void:

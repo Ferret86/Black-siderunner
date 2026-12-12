@@ -17,8 +17,10 @@ const BLOCKS: Array[Rect2] = [
 	Rect2(2600, -700, 200, 700),      # wall-jump shaft, right wall
 	Rect2(3900, -560, 600, 560),      # far side of the chasm
 	Rect2(4800, -900, 100, 1300),     # right boundary
+	Rect2(-370, -600, 140, 30),       # beam the rope hangs from
 ]
 const ANCHORS: Array[Vector2] = [Vector2(3060, -1060), Vector2(3480, -1060)]
+const ROPES := [[Vector2(-300, -570), 440.0]]      # top, length
 
 var player: Player
 var _hud: Label
@@ -41,6 +43,12 @@ func _ready() -> void:
 		anchor.add_to_group("grapple_anchor")
 		add_child(anchor)
 
+	for entry in ROPES:
+		var rope := Rope.new()
+		rope.position = entry[0]
+		rope.length = entry[1]
+		add_child(rope)
+
 	player = Player.new()
 	player.position = SPAWN
 	add_child(player)
@@ -59,6 +67,7 @@ func _physics_process(_delta: float) -> void:
 	_hud.text = "Bewegen: A/D oder Pfeile   Springen: Leertaste   Rutschen: S im Lauf\n" \
 			+ "Kante: gegen die Wand springen, dann W/Leertaste   Wandsprung: Leertaste an der Wand\n" \
 			+ "Wurfhaken: E (W/S = Seil kürzen/verlängern, Leertaste = loslassen)   Neustart: R\n" \
+			+ "Seil: hineinspringen, W/S = klettern, A/D = Schwung holen, Leertaste = abspringen\n" \
 			+ "Zustand: %s" % player.state_name()
 
 

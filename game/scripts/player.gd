@@ -3,7 +3,7 @@ extends CharacterBody2D
 ## Movement prototype for the heroine: run, jump, ledge grab, wall jump, slide, grapple swing.
 ## Drawn as a grey box until the real character rig exists.
 
-enum State { GROUND, AIR, LEDGE, CLIMB, SLIDE, SWING, STEP }
+enum State { GROUND, AIR, LEDGE, CLIMB, SLIDE, SWING, STEP, ROPE }
 
 # Abilities can be switched off so levels can unlock them one by one.
 @export var can_wall_jump := true
@@ -61,6 +61,19 @@ const ROPE_REEL := 260.0
 const SWING_PUMP := 700.0
 const SWING_RELEASE_BOOST := 260.0
 
+# Hanging ropes (scripts/rope.gd). The climbing clip (tools/make_climb.gd) covers
+# ROPE_STRIDE per cycle, so that gripping hands and feet do not slide on the rope.
+const ROPE_GRAB_REACH := 26.0      # how close the hands must come to the rope to catch it
+const ROPE_TOP := 60.0             # closest the hands get to the top
+const ROPE_FOOT_ROOM := 140.0      # rope that must stay below the hands for the feet
+const ROPE_STRIDE := 62.0 * 150.0 / 170.0
+const ROPE_CLIMB_UP := 78.0        # pixels per second
+const ROPE_CLIMB_DOWN := 125.0
+const ROPE_REST := [0.06, 0.56]    # points in the cycle where both hands grip
+const ROPE_PUSH := 380.0           # sideways pull she adds when working up a swing
+const ROPE_JUMP := Vector2(140.0, -520.0)
+const ROPE_REGRAB_BLOCK := 0.45
+
 var state: State = State.AIR
 var facing := 1
 
@@ -85,6 +98,12 @@ var _rope_len := 0.0
 var _swing_airborne := false
 var _last_anchor: Node2D
 var _last_anchor_block := 0.0
+var _rope: Rope
+var _rope_at := 0.0                # distance of her hands from the top of the rope
+var _rope_phase := 0.06            # where the climbing cycle stands, 0..1
+var _rope_rate := 0.0              # cycles per second right now
+var _rope_way := 1.0               # 1 climbing up, -1 down
+var _rope_block := 0.0
 
 var _shape := RectangleShape2D.new()
 var _collider := CollisionShape2D.new()
@@ -119,6 +138,7 @@ func respawn(at: Vector2) -> void:
 	velocity = Vector2.ZERO
 	_anchor = null
 	_last_anchor = null
+	_leave_rope()
 	_wall_coyote = 0.0
 	_buffer = 0.0
 	state = State.AIR
@@ -131,6 +151,7 @@ func _physics_process(delta: float) -> void:
 	_regrab_block = maxf(_regrab_block - delta, 0.0)
 	_wall_coyote = maxf(_wall_coyote - delta, 0.0)
 	_last_anchor_block = maxf(_last_anchor_block - delta, 0.0)
+	_rope_block = maxf(_rope_block - delta, 0.0)
 	if Input.is_action_just_pressed("jump"):
 		_buffer = JUMP_BUFFER
 	var dir := signf(Input.get_axis("move_left", "move_right"))
@@ -143,11 +164,15 @@ func _physics_process(delta: float) -> void:
 		State.STEP: _step(delta)
 		State.SLIDE: _slide(delta)
 		State.SWING: _swing(delta, dir)
+		State.ROPE: _on_rope(delta, dir)
 	_show_ledge()
 	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	# with the rope hooked but still standing on a platform she just walks
 	var on_rope := state == State.SWING and is_instance_valid(_anchor) and not is_on_floor()
-	_view.set_rope(on_rope, _anchor.global_position if on_rope else Vector2.ZERO, velocity, facing)
+	if state == State.ROPE and is_instance_valid(_rope):
+		_view.set_rope_climb(_rope.angle, _rope_phase, _rope_rate)
+	else:
+		_view.set_rope(on_rope, _anchor.global_position if on_rope else Vector2.ZERO, velocity, facing)
 	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
 	queue_redraw()
 
@@ -166,6 +191,8 @@ func _ground(delta: float, dir: float) -> void:
 		_start_slide()
 		return
 	elif Input.is_action_just_pressed("grapple") and _try_grapple():
+		return
+	elif Input.is_action_pressed("move_up") and _try_rope():
 		return
 
 	if dir != 0.0 and _try_step(dir):
@@ -271,6 +298,8 @@ func _air(delta: float, dir: float) -> void:
 
 	if Input.is_action_just_pressed("grapple") and _try_grapple():
 		return
+	if _try_rope():
+		return
 
 	move_and_slide()
 	if is_on_floor():
@@ -361,6 +390,94 @@ func _swing(delta: float, dir: float) -> void:
 	elif _swing_airborne:                        # landed after a swing: let go
 		_anchor = null
 		state = State.GROUND
+
+
+## Catches a hanging rope when her hands come close to it.
+func _try_rope() -> bool:
+	if _rope_block > 0.0:
+		return false
+	var hands := global_position + HeroineView.ROPE_HANDS
+	for node in get_tree().get_nodes_in_group("rope"):
+		var rope := node as Rope
+		if rope == null or rope.rider_at > 0.0:
+			continue
+		var along := rope.direction()
+		var offset := hands - rope.global_position
+		var at := offset.dot(along)
+		if at < ROPE_TOP * 0.5 or at > rope.length - 10.0 or absf(offset.cross(along)) > ROPE_GRAB_REACH:
+			continue
+		_set_crouched(false)
+		_rope = rope
+		_rope_at = clampf(at, ROPE_TOP, rope.length - ROPE_FOOT_ROOM)
+		_rope_phase = ROPE_REST[0]
+		_rope_rate = 0.0
+		_rope_way = 1.0
+		# her momentum sets the rope swinging
+		var weight_at := _rope_at - HeroineView.ROPE_HANDS.y
+		rope.ang_vel += velocity.dot(Vector2(along.y, -along.x)) / weight_at * 0.8
+		rope.rider_at = _rope_at
+		rope.weight_at = weight_at
+		_can_cut_jump = false
+		state = State.ROPE
+		return true
+	return false
+
+
+func _leave_rope() -> void:
+	if is_instance_valid(_rope):
+		_rope.rider_at = 0.0
+	_rope = null
+	_rope_block = ROPE_REGRAB_BLOCK
+
+
+func _on_rope(delta: float, dir: float) -> void:
+	if not is_instance_valid(_rope):
+		state = State.AIR
+		return
+	if dir != 0.0:
+		facing = int(dir)
+		_rope.push(dir, ROPE_PUSH)
+
+	# climbing: hand over hand, always finishing the reach she has begun
+	var want := -Input.get_axis("move_up", "move_down")          # 1 = up
+	var lowest := _rope.length - ROPE_FOOT_ROOM
+	if (want > 0.0 and _rope_at <= ROPE_TOP) or (want < 0.0 and _rope_at >= lowest):
+		want = 0.0
+	if want != 0.0:
+		_rope_way = want
+	var speed := (ROPE_CLIMB_UP if _rope_way > 0.0 else ROPE_CLIMB_DOWN) / ROPE_STRIDE
+	var step := speed * delta
+	if want == 0.0:
+		var to_rest := 1.0
+		for rest: float in ROPE_REST:
+			to_rest = minf(to_rest, fposmod((rest - _rope_phase) * _rope_way, 1.0))
+		step = minf(step, to_rest)
+	_rope_rate = step / delta * _rope_way
+	_rope_phase = fposmod(_rope_phase + step * _rope_way, 1.0)
+	_rope_at -= step * _rope_way * ROPE_STRIDE
+
+	_rope.rider_at = _rope_at
+	_rope.weight_at = _rope_at - HeroineView.ROPE_HANDS.y
+	var to := _rope.point_at(_rope.weight_at)
+	if not _is_free(to, SIZE - Vector2(6, 6)):
+		# something is in the way: swing back if that helps, otherwise let go
+		_rope.angle = _rope.last_angle
+		_rope.ang_vel *= -0.35
+		to = _rope.point_at(_rope.weight_at)
+		if not _is_free(to, SIZE - Vector2(6, 6)):
+			velocity = Vector2.ZERO
+			_leave_rope()
+			state = State.AIR
+			return
+	velocity = (to - global_position) / delta
+	global_position = to
+
+	if _buffer > 0.0:
+		_buffer = 0.0
+		velocity = velocity.limit_length(900.0) + Vector2(dir * ROPE_JUMP.x, ROPE_JUMP.y)
+		_can_cut_jump = false
+		_leave_rope()
+		state = State.AIR
 
 
 # ---------------------------------------------------------------- actions
@@ -492,6 +609,7 @@ func _anim_name() -> String:
 		State.CLIMB: return "climb"
 		State.SLIDE: return "slide"
 		State.STEP: return "step"
+		State.ROPE: return "rope"
 		_:
 			if is_on_floor():                        # rope hooked, feet still on a platform
 				return "run" if absf(velocity.x) > 30.0 else "idle"
@@ -504,7 +622,7 @@ func _draw() -> void:
 		State.GROUND: Color(0.78, 0.8, 0.84), State.AIR: Color(0.62, 0.72, 0.9),
 		State.LEDGE: Color(0.95, 0.8, 0.45), State.CLIMB: Color(0.95, 0.8, 0.45),
 		State.SLIDE: Color(0.6, 0.88, 0.66), State.SWING: Color(0.93, 0.56, 0.5),
-		State.STEP: Color(0.78, 0.8, 0.84),
+		State.STEP: Color(0.78, 0.8, 0.84), State.ROPE: Color(0.93, 0.56, 0.5),
 	}
 	var rect := Rect2(_collider.position - _shape.size * 0.5, _shape.size)
 	draw_rect(rect, Color(colors[state], 0.35), false, 2.0)      # collision box, state colour

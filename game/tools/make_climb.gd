@@ -137,9 +137,80 @@ func _initialize() -> void:
 	var err := ResourceSaver.save(out, OUT)
 	print("climb  %.2fs  %s" % [out.length, "ok" if err == OK else "FAILED"])
 	_make_step(paths)
+	_make_rope(paths)
 	idle_scene.free()
 	scene.free()
 	quit()
+
+
+# ------------------------------------------------------------------ rope
+## Climbing a hanging rope, as a loop. The rope runs straight up through the
+## model's origin. One cycle lifts her by ROPE_STRIDE: a gripping hand or foot
+## moves down with the rope at exactly that pace, so it never slides (player.gd
+## moves her by the same amount per cycle). Each hand grips for most of the cycle
+## and then reaches up; the feet clamp the rope, push, and are drawn up twice per cycle.
+const ROPE_OUT := "res://art/heroine/anims/rope.res"
+const ROPE_CYCLE := 1.0
+const ROPE_STRIDE := 62.0                 # centimetres per cycle, as in player.gd
+const ROPE_HAND_TOP := 152.0              # height of the wrist at the end of a reach
+const ROPE_HAND_GRIP := 0.62              # share of the cycle a hand holds on
+const ROPE_FOOT_TOP := 34.0
+const ROPE_FOOT_GRIP := 0.6
+
+
+func _make_rope(paths: Dictionary) -> void:
+	var out := Animation.new()
+	out.length = ROPE_CYCLE
+	var rot_track := {}
+	for b: int in paths:
+		var t := out.add_track(Animation.TYPE_ROTATION_3D)
+		out.track_set_path(t, paths[b])
+		rot_track[b] = t
+	var hips := sk.find_bone("Hips")
+	var pos_track := out.add_track(Animation.TYPE_POSITION_3D)
+	out.track_set_path(pos_track, paths[hips])
+	var steps := 60
+	for i in steps + 1:
+		var phase := float(i) / steps
+		var turn := phase * TAU
+		for b: int in idle:
+			sk.set_bone_pose_rotation(b, idle[b])
+		# the body hangs a little behind the rope, rises with each pull and sways
+		# towards the hand that carries her
+		sk.set_bone_pose_position(hips, Vector3(1.5 * sin(turn), 84.0 + 2.5 * sin(turn * 2.0 - 0.6), -33.0))
+		_turn(hips, Quaternion(Vector3.UP, deg_to_rad(7.0) * sin(turn)) * Quaternion(Vector3.RIGHT, deg_to_rad(5.0)))
+		for n in ["Spine02", "Spine01"]:
+			_turn(sk.find_bone(n), Quaternion(Vector3.UP, deg_to_rad(5.0) * sin(turn))
+					* Quaternion(Vector3.RIGHT, deg_to_rad(2.0 + 2.5 * sin(turn * 2.0))))
+		# she looks up the rope, a bit more while a hand reaches
+		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, deg_to_rad(-24.0 - 6.0 * sin(turn * 2.0 + 1.0))))
+		for s in 2:
+			var side := 1.0 if s == 0 else -1.0
+			var hand_phase := fposmod(phase + 0.5 * s, 1.0)
+			var wrist := Vector3(side * 3.0, ROPE_HAND_TOP - ROPE_STRIDE * hand_phase, -5.0)
+			if hand_phase > ROPE_HAND_GRIP:
+				var reach := smoothstep(0.0, 1.0, (hand_phase - ROPE_HAND_GRIP) / (1.0 - ROPE_HAND_GRIP))
+				var low := ROPE_HAND_TOP - ROPE_STRIDE * ROPE_HAND_GRIP
+				# the open hand comes off the rope a little on its way up
+				wrist = Vector3(side * (3.0 + 5.0 * sin(reach * PI)), lerpf(low, ROPE_HAND_TOP, reach),
+						-5.0 - 4.0 * sin(reach * PI))
+			_place(ARMS[s], wrist, Vector3(side * 0.9, -0.6, -0.25), 1.0, 0.0, 1.0, 0.97)
+			var foot_phase := fposmod(phase * 2.0 + 0.25 + 0.06 * s, 1.0)
+			var ankle := Vector3(side * 5.0, ROPE_FOOT_TOP - 0.5 * ROPE_STRIDE * foot_phase - 5.0 * s, 1.0 - 3.0 * s)
+			if foot_phase > ROPE_FOOT_GRIP:
+				var draw := smoothstep(0.0, 1.0, (foot_phase - ROPE_FOOT_GRIP) / (1.0 - ROPE_FOOT_GRIP))
+				var low := ROPE_FOOT_TOP - 0.5 * ROPE_STRIDE * ROPE_FOOT_GRIP - 5.0 * s
+				ankle = Vector3(side * (5.0 + 2.0 * sin(draw * PI)), lerpf(low, ROPE_FOOT_TOP - 5.0 * s, draw), 1.0 - 3.0 * s)
+			_place(LEGS[s], ankle, Vector3(side * 0.75, 0.1, 1.0), 1.0, 0.0, 1.0, 0.98)
+			# toes point down along the rope
+			_turn(sk.find_bone(LEGS[s][2]), Quaternion(Vector3.RIGHT, deg_to_rad(35.0)))
+		for b: int in paths:
+			out.rotation_track_insert_key(rot_track[b], phase * ROPE_CYCLE, sk.get_bone_pose_rotation(b))
+		out.position_track_insert_key(pos_track, phase * ROPE_CYCLE, sk.get_bone_pose_position(hips))
+	out.loop_mode = Animation.LOOP_LINEAR
+	out.resource_name = "rope"
+	var err := ResourceSaver.save(out, ROPE_OUT)
+	print("rope  %.2fs  %s" % [out.length, "ok" if err == OK else "FAILED"])
 
 
 # ------------------------------------------------------------------ step
