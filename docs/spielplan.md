@@ -226,8 +226,10 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Kontrollpunkte, Ziel, Schilder. Ein neues Level ist eine Datei wie `game/scripts/level_1.gd`.
 - `game/tests/level_1_test.gd` spielt das Level automatisch vom Start bis zum Ziel (rund 46 s, ohne Sturz)
   und prüft Tor, Platte und den Ausstieg aus der Senke. Nach jeder Änderung an Level oder Bewegung laufen lassen.
-- Kiste schieben: Sie stemmt sich mit der Schulter dagegen (weit vorgelehnt, Gesicht immer zum Spieler, Kopf ruhig, Hände an der Kiste,
-  ganzer Körper seitlich zur Kiste gedreht, Rücken gerade, schwere Seitschritte ohne Überkreuzen). Die Haltung entsteht im Spiel
-  (`_push_pose` in `heroine_view.gd`), kein gekaufter Clip. Vorschau: `docs/preview/heldin_schieben.gif`.
-  Offen: Der Übergang vom Laufen ins Stemmen ist noch etwas abrupt.
+- Kiste schieben: Sie nimmt die vom Autor gelieferte Pose ein (Schulterstoß: seitlich, Arme vor der Brust,
+  Kopf eingezogen, hinteres Bein gestreckt). `game/tools/make_push.gd` überträgt die Pose aus der
+  Mixamo-FBX auf ihr Skelett und speichert `push_r.res` und gespiegelt `push_l.res`; die FBX selbst liegt
+  nicht im Repo. Im Spiel wird die Figur so gesetzt, dass Kopf und Schulter an der Kiste liegen, und die
+  Füße werden in kleinen Schritten nachgezogen. Vorschau: `docs/preview/heldin_schieben.gif`.
+  Offen: nur eine starre Pose, kein eigener Schiebe-Clip; Übergang vom Laufen ist abrupt.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.
