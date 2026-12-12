@@ -95,6 +95,7 @@ var _step_from := Vector2.ZERO
 var _step_rise := 0.0
 var _step_speed := 0.0
 var _anchor: Node2D
+var _thrown_at: Node2D             # the anchor the hook is flying to
 var _rope_len := 0.0
 var _swing_airborne := false
 var _last_anchor: Node2D
@@ -141,6 +142,7 @@ func respawn(at: Vector2) -> void:
 	global_position = at
 	velocity = Vector2.ZERO
 	_anchor = null
+	_thrown_at = null
 	_last_anchor = null
 	_leave_rope()
 	_wall_coyote = 0.0
@@ -158,6 +160,7 @@ func _physics_process(delta: float) -> void:
 	_rope_block = maxf(_rope_block - delta, 0.0)
 	if Input.is_action_just_pressed("jump"):
 		_buffer = JUMP_BUFFER
+	_follow_throw()
 	var dir := signf(Input.get_axis("move_left", "move_right"))
 
 	match state:
@@ -174,14 +177,15 @@ func _physics_process(delta: float) -> void:
 	# holds the rope in one hand
 	var hooked := state == State.SWING and is_instance_valid(_anchor)
 	var on_rope := hooked and not is_on_floor()
+	var hook_at: Node2D = _anchor if hooked else _thrown_at      # null: no rope out
 	if state == State.ROPE and is_instance_valid(_rope):
 		_view.set_rope_climb(_rope.angle, _rope_phase, _rope_rate)
 	else:
-		_view.set_rope(on_rope, _anchor.global_position if hooked else Vector2.ZERO, velocity, facing, hooked)
+		_view.set_rope(on_rope, hook_at.global_position if hook_at else Vector2.ZERO, velocity, facing, hook_at != null)
 	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
-	if hooked:
-		_line.hold(_anchor.global_position, _view.rope_grip(), _rope_len + HeroineView.HOOK_HANDS.y)
+	if hook_at:
+		_line.hold(hook_at.global_position, _view.rope_grip(), (_rope_len + HeroineView.HOOK_HANDS.y) if hooked else 0.0)
 	else:
 		_line.let_go()
 	queue_redraw()
@@ -594,12 +598,26 @@ func _try_grapple() -> bool:
 			best_score = score
 	if best == null:
 		return false
-	_set_crouched(false)
-	_anchor = best
-	_rope_len = maxf(global_position.distance_to(best.global_position), ROPE_MIN)
-	_swing_airborne = not is_on_floor()
-	state = State.SWING
-	return true
+	# she throws the hook; the rope carries her only once it has bitten
+	_thrown_at = best
+	return false
+
+
+## The hook is on its way: she moves on freely until it sits in the anchor.
+func _follow_throw() -> void:
+	if not is_instance_valid(_thrown_at):
+		_thrown_at = null
+		return
+	var reach := global_position.distance_to(_thrown_at.global_position)
+	if (state != State.GROUND and state != State.AIR) or reach > GRAPPLE_RANGE * 1.15:
+		_thrown_at = null                        # she is busy with something else, or out of rope
+	elif _line.mode == GrappleLine.HELD:
+		_set_crouched(false)
+		_anchor = _thrown_at
+		_thrown_at = null
+		_rope_len = maxf(reach, ROPE_MIN)
+		_swing_airborne = not is_on_floor()
+		state = State.SWING
 
 
 ## Tells the figure where the ledge is, so that hands and feet meet it.

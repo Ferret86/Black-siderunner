@@ -6,7 +6,7 @@ extends Node2D
 ## a weight on a spring. Let go, it falls back to her hand.
 
 const POINTS := 24
-const THROW_SPEED := 3200.0        # pixels per second the hook flies
+const THROW_SPEED := 4800.0        # pixels per second the hook flies
 const BACK_TIME := 0.22            # seconds the rope takes to come back
 const SAG_SPRING := 70.0
 const SAG_DAMP := 7.0

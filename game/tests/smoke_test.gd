@@ -235,6 +235,9 @@ func _test_wall_jump() -> void:
 func _test_swing() -> void:
 	await _reset(Vector2(2770, -767))
 	await _tap("grapple")
+	_check(player.state != Player.State.SWING and player.velocity.length() < 1.0,
+			"the rope does not pull her while the hook is still flying")
+	await _frames(14)
 	_check(player.state == Player.State.SWING, "grapple hooks the first anchor")
 	Input.action_press("move_right")
 	var max_x := player.global_position.x
@@ -262,6 +265,7 @@ func _test_swing() -> void:
 	# full crossing: swing, release, hook the second anchor, land on the far side
 	await _reset(Vector2(2770, -767))
 	await _tap("grapple")
+	await _frames(14)
 	Input.action_press("move_right")
 	var crossed := false
 	for i in 900:
