@@ -23,6 +23,7 @@ var checkpoints: Array[Vector2] = []          # points on the ground
 var goal := Vector2.INF                       # point on the ground; INF: no goal
 var signs := []                               # [point on the ground, text]
 var crates: Array[Vector2] = []               # points on the ground where a crate stands
+var crates_kept: Array[int] = []              # indices of crates that stop at an edge instead of falling
 var doors: Array[Rect2] = []                  # gates that open while one of their plates is pressed
 var plates := []                              # [point on the ground, index of the door it opens]
 var spikes: Array[Rect2] = []                 # x, y (tips), width, height; touching them costs a fall
@@ -92,8 +93,10 @@ func _ready() -> void:
 		add_child(body)
 		_crumble_bodies.append(body)
 		_crumble_t.append(0.0)
-	for point in crates:
+	for i in crates.size():
+		var point := crates[i]
 		var crate := Crate.new()
+		crate.may_fall = not crates_kept.has(i)
 		crate.position = point + Vector2(0.0, -Crate.SIZE * 0.5)
 		add_child(crate)
 

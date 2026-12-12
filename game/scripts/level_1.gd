@@ -40,6 +40,7 @@ func _init() -> void:
 	spikes = [Rect2(2990, -26, 80, 26)]           # right after the first checkpoint: a miss costs little
 	crumbles = [Rect2(9420, -960, 120, 28), Rect2(9540, -960, 120, 28)]     # last stretch: do not stop on them
 	crates = [Vector2(7420, -1100)]
+	crates_kept = [0]                            # it is needed up here: it does not go over an edge
 	doors = [Rect2(7698, -1400, 44, 300)]
 	plates = [[Vector2(7100, -1100), 0]]         # she crosses it first and sees the gate open and shut
 	goal = Vector2(9840, -960)

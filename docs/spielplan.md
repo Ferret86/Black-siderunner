@@ -235,7 +235,7 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Kopf nickt, schweres Atmen) wird im Spiel dazugerechnet. Kisten bewegen sich mit 70 px/s.
   Die Kiste kommt langsam in Gang. Sie lässt sich über Kanten schieben und fällt dann (für spätere
   Rätsel); `may_fall = false` hält eine einzelne Kiste oben. Fällt sie in die Tiefe, steht sie wieder an
-  ihrem Platz. In 1-1 kann sie in der Senke landen – dann hilft R. Übergänge in die Pose und heraus dauern rund 0,3 s.
+  ihrem Platz. In 1-1 bleibt die Kiste an Kanten stehen (`crates_kept` in `level_base.gd`), weil sie oben gebraucht wird. Übergänge in die Pose und heraus dauern rund 0,3 s; läuft sie auf eine Kiste zu, stemmt sie sich schon 70 px davor (`PUSH_BRACE`), und kein Fuß taucht beim Überblenden in den Boden.
   Offen: kein echter Schiebe-Clip.
 - Kiste ziehen: F (Gamepad B) halten, wenn sie direkt vor der Kiste steht; sie bleibt der Kiste zugewandt,
   Weglaufen zieht die Kiste mit, Hinlaufen schiebt wie gehabt. Haltung vorläufig von Hand gebaut

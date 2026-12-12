@@ -75,6 +75,7 @@ const ROPE_PUSH := 380.0           # sideways pull she adds when working up a sw
 const ROPE_JUMP := Vector2(140.0, -520.0)
 const ROPE_REGRAB_BLOCK := 0.45
 
+const PUSH_BRACE := 70.0            # pixels before a crate at which she starts to brace against it
 const HURT_TIME := 0.6             # how long a hit throws her before she starts again
 const HURT_THROW := Vector2(240.0, -560.0)
 
@@ -212,6 +213,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_view.set_pull(false)
 	var crate := _crate_ahead()
+	if crate == null and state == State.GROUND and is_on_floor() and velocity.x * facing > 100.0:
+		crate = _crate_in_front(PUSH_BRACE)      # running up to one she braces before she is there
 	if crate:
 		var at := crate.global_position + Vector2(-facing * Crate.SIZE * 0.5, 0.0)
 		at.y = maxf(crate.global_position.y - Crate.SIZE * 0.5 + 16.0, global_position.y + SIZE.y * 0.5 - 92.0)
@@ -281,11 +284,11 @@ func _crate_ahead() -> Crate:
 
 
 ## The crate right in front of her on the same floor.
-func _crate_in_front() -> Crate:
+func _crate_in_front(further := 0.0) -> Crate:
 	for node in get_tree().get_nodes_in_group("crate"):
 		var crate := node as Crate
 		var off := crate.global_position - global_position
-		if off.x * facing > 0.0 and absf(off.x) < (SIZE.x + Crate.SIZE) * 0.5 + 8.0 \
+		if off.x * facing > 0.0 and absf(off.x) < (SIZE.x + Crate.SIZE) * 0.5 + 8.0 + further \
 				and absf(off.y) < (SIZE.y + Crate.SIZE) * 0.5 - 8.0:
 			return crate
 	return null

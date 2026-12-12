@@ -58,6 +58,7 @@ const PULL_FEET := [24.0, 58.0]      # where her feet stand, pixels from the cra
 const PULL_STEP := 34.0              # pixels a planted foot stays put before it is set back
 const PULL_HEAVE := 0.035            # radians the lean gives and takes with every step
 const ANKLE := 8.0                   # pixels from the sole to the ankle joint
+const PUSH_REACH := 12.0              # pixels the figure may move towards the crate, at most
 const PUSH_SHOULDER := 7.0           # pixels from the shoulder joint to the crate it presses on
 const PUSH_HEAD := 11.0              # pixels from the middle of her head to the crate, at least
 const PUSH_LIMB := 5.0               # pixels from hands and elbows to the crate, at least
@@ -345,6 +346,7 @@ func _push_pose() -> void:
 		_turn_bone(n, into, (0.04 if n.begins_with("Left") else -0.04) * breath * w)
 	for n in ["LeftForeArm", "RightForeArm"]:
 		_turn_bone(n, into, _push_side * 0.05 * sin(_push_walk * TAU * 2.0 - 0.5) * w)
+	var floor_y := (get_parent() as Node2D).global_position.y + _base_y + PIXEL_HEIGHT * 0.5
 	var lead := _skeleton.find_bone("LeftArm" if _push_side > 0.0 else "RightArm")
 	var head := _skeleton.find_bone("Head")
 	if lead >= 0 and head >= 0:
@@ -356,7 +358,8 @@ func _push_pose() -> void:
 			var b := _skeleton.find_bone(n)
 			if b >= 0:
 				gap = minf(gap, _gap(_palm(b) if n.ends_with("Hand") else _skeleton.get_bone_global_pose(b).origin) - PUSH_LIMB)
-		_push_fix += gap * _push_side * 0.5
+		# towards the crate only a little (she must not lunge ahead of her body), away as far as needed
+		_push_fix = _push_side * minf((_push_fix + gap * _push_side * 0.5) * _push_side, PUSH_REACH)
 		push_gaps = Vector2(shoulder, _gap(crown.origin + crown.basis.orthonormalized().y * 10.0))
 	for leg in 2:
 		var u := fposmod(_push_walk + 0.5 * leg, 1.0)
@@ -367,6 +370,12 @@ func _push_pose() -> void:
 			back = 1.0 - smoothstep(0.0, 1.0, swing)
 			lift = sin(swing * PI)
 		_shift_foot(leg, Vector2(-_push_side * PUSH_STEP * (back - 0.5), -lift * PUSH_LIFT) * w)
+		# while run and push pose are still mixed, no foot may dip into the floor
+		var foot := _skeleton.find_bone(LEG_BONES[leg][2])
+		if foot >= 0:
+			var low := _to_screen(_skeleton.get_bone_global_pose(foot).origin).y - (floor_y - ANKLE)
+			if low > 0.0:
+				_shift_foot(leg, Vector2(0.0, -low))
 
 
 ## Hauling a crate: she faces it, leans back with nearly straight arms, both
@@ -656,7 +665,8 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	_hang_speed += ((hang - _hang) * 140.0 - _hang_speed * 15.0) * delta
 	_hang += _hang_speed * delta
 	position = _lean_pivot + (Vector2(0.0, _base_y + _dip + _hang) + _offset - _lean_pivot).rotated(lean) \
-			+ Vector2(_push_fix, 1.5 + 1.5 * sin(_push_walk * TAU * 2.0 + 0.6)) * _push_weight() \
+			+ Vector2(_push_fix * (1.0 if _push_on and _push_fix * _push_side < 0.0 else _push_weight()),
+					(1.5 + 1.5 * sin(_push_walk * TAU * 2.0 + 0.6)) * _push_weight()) \
 			+ Vector2(_pull_fix, PULL_DROP) * hauling
 	_place_grip(delta)
 	_move_hair(delta)
