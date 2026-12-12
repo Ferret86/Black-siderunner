@@ -232,21 +232,23 @@ func _make_step(paths: Dictionary) -> void:
 				- deg_to_rad(6.0) * open_up
 		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, look))
 		for n in ["LeftArm", "RightArm"]:
-			_turn(sk.find_bone(n), Quaternion(Vector3.RIGHT, deg_to_rad(18.0) * windup - deg_to_rad(30.0) * drive))
+			_turn(sk.find_bone(n), Quaternion(Vector3.RIGHT, deg_to_rad(8.0) * windup - deg_to_rad(30.0) * drive))
 		for n in ["LeftForeArm", "RightForeArm"]:
 			_turn(sk.find_bone(n), Quaternion(Vector3.RIGHT, -deg_to_rad(28.0) * drive))
-		# the hand on the camera side is set flat on the step and takes weight during the push
-		var prop := smoothstep(0.2, 0.36, u) * (1.0 - smoothstep(0.66, 0.84, u))
-		if prop > 0.0:
+		# both hands are set flat on the step and take weight during the push;
+		# the far one (her left) lands a moment later and a little further back
+		for h in 2:
+			var late := 0.03 if h == 0 else 0.0
+			var prop := smoothstep(0.2 + late, 0.36 + late, u) * (1.0 - smoothstep(0.66, 0.84, u))
+			if prop <= 0.0:
+				continue
 			var free := {}
-			for n: String in ARMS[1]:
+			for n: String in ARMS[h]:
 				free[n] = sk.get_bone_pose_rotation(sk.find_bone(n))
-			var palm := Vector3(-17.0, 7.0, plant + 22.0) - body
-			if i % 4 == 0:
-				print("step  u=%.2f hand weight %.2f, shoulder to palm %.0f cm" % [u, prop,
-						(palm - _pos("RightArm")).length()])
-			_place(ARMS[1], palm, Vector3(-0.5, 0.3, -1.0), 1.0, 0.0, 1.0, 0.97)
-			for n: String in ARMS[1]:
+			var out_x := 19.0 if h == 0 else -17.0
+			var palm := Vector3(out_x, 7.0, plant + (15.0 if h == 0 else 22.0)) - body
+			_place(ARMS[h], palm, Vector3(signf(out_x) * 0.5, 0.3, -1.0), 1.0, 0.0, 1.0, 0.97)
+			for n: String in ARMS[h]:
 				var bone := sk.find_bone(n)
 				sk.set_bone_pose_rotation(bone, (free[n] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), prop))
 		for s in 2:
