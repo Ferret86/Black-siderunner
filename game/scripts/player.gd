@@ -39,12 +39,12 @@ const STEP_MAX := 80.0             # highest step she takes in stride
 const STEP_MIN := 10.0
 const STEP_TRIGGER := 64.0         # gap to the step at which the stride starts
 const STEP_ADVANCE := 112.0        # pixels covered while she heaves herself up
-const STEP_BRAKE := 0.65           # share of her speed she loses as she sets the foot on the step
+const STEP_BRAKE := 0.82           # share of her speed she loses as she sets the foot on the step
 const STEP_BRAKE_END := 0.35       # share of the move after which she is at her slowest
 const STEP_REGAIN := 0.3           # share of her speed she wins back once she is up
 const STEP_REGAIN_START := 0.75
 const STEP_SLOWEST := 300.0        # a stride from a slow approach is still done at this speed
-const STEP_CLIP_TIME := 0.53
+const STEP_CLIP_TIME := 0.74
 const REGRAB_BLOCK := 0.30
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
@@ -231,7 +231,7 @@ func _try_step(dir: float) -> bool:
 func _step(delta: float) -> void:
 	_step_t = minf(_step_t + delta / _step_time, 1.0)
 	global_position = _step_from + Vector2(facing * STEP_ADVANCE * step_progress(_step_t),
-			-_step_rise * smoothstep(0.3, 0.85, _step_t))
+			-_step_rise * smoothstep(0.4, 0.9, _step_t))
 	velocity = Vector2(facing * _step_speed * step_pace(_step_t), 0.0)
 	if _step_t >= 1.0:
 		state = State.GROUND

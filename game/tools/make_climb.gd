@@ -148,7 +148,7 @@ func _initialize() -> void:
 ## back keep running. The body follows the path the game moves it along
 ## (player.gd, STEP_*), so the planted feet stay where they are.
 const STEP_OUT := "res://art/heroine/anims/step.res"
-const STEP_TIME := 0.53
+const STEP_TIME := 0.74
 const STEP_FPS := 60.0
 const PX := 150.0 / 170.0                 # game pixels per centimetre
 const STEP_HEIGHT := 64.0 / PX            # the clip is made for a 64 px step
@@ -216,15 +216,15 @@ func _make_step(paths: Dictionary) -> void:
 		_apply(run, fposmod(rear_t + run_span * u, run.length))
 		var body := _step_body(u)
 		# sink into the lead leg as it takes the weight, lean into the push
-		var load_up := smoothstep(0.15, 0.4, u) * (1.0 - smoothstep(0.55, 0.97, u))
+		var load_up := smoothstep(0.15, 0.36, u) * (1.0 - smoothstep(0.64, 0.97, u))
 		var windup := _bump(u, 0.04, 0.26, 0.46)      # arms and shoulders drawn back before the push
 		var drive := _bump(u, 0.34, 0.62, 1.0)        # ... and thrown forward and up with it
 		var open_up := _bump(u, 0.6, 0.84, 1.0)       # chest comes up as she arrives on top
 		sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + Vector3(0, -9.0 * load_up, 5.0 * load_up))
-		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(14.0) * load_up))
+		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(20.0) * load_up))
 		# the back rounds over the leading knee and twists into the push, then straightens
 		for n in ["Spine02", "Spine01"]:          # the run clip does not key "Spine"
-			var curl := deg_to_rad(11.0) * load_up - deg_to_rad(5.0) * open_up
+			var curl := deg_to_rad(13.0) * load_up - deg_to_rad(5.0) * open_up
 			var twist := deg_to_rad(6.0) * load_up - deg_to_rad(3.0) * open_up
 			_turn(sk.find_bone(n), Quaternion(Vector3.UP, twist) * Quaternion(Vector3.RIGHT, curl))
 		# eyes on the edge while the foot goes up, then ahead again
@@ -235,6 +235,20 @@ func _make_step(paths: Dictionary) -> void:
 			_turn(sk.find_bone(n), Quaternion(Vector3.RIGHT, deg_to_rad(18.0) * windup - deg_to_rad(30.0) * drive))
 		for n in ["LeftForeArm", "RightForeArm"]:
 			_turn(sk.find_bone(n), Quaternion(Vector3.RIGHT, -deg_to_rad(28.0) * drive))
+		# the hand on the camera side is set flat on the step and takes weight during the push
+		var prop := smoothstep(0.2, 0.36, u) * (1.0 - smoothstep(0.66, 0.84, u))
+		if prop > 0.0:
+			var free := {}
+			for n: String in ARMS[1]:
+				free[n] = sk.get_bone_pose_rotation(sk.find_bone(n))
+			var palm := Vector3(-17.0, 7.0, plant + 22.0) - body
+			if i % 4 == 0:
+				print("step  u=%.2f hand weight %.2f, shoulder to palm %.0f cm" % [u, prop,
+						(palm - _pos("RightArm")).length()])
+			_place(ARMS[1], palm, Vector3(-0.5, 0.3, -1.0), 1.0, 0.0, 1.0, 0.97)
+			for n: String in ARMS[1]:
+				var bone := sk.find_bone(n)
+				sk.set_bone_pose_rotation(bone, (free[n] as Quaternion).slerp(sk.get_bone_pose_rotation(bone), prop))
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
 			var target: Vector3 = _key(lead if s == 0 else trail, u) - body
@@ -254,7 +268,7 @@ func _bump(u: float, from: float, peak: float, to: float) -> float:
 
 
 func _step_body(u: float) -> Vector3:
-	return Vector3(0.0, -STEP_HEIGHT * (1.0 - smoothstep(0.3, 0.85, u)),
+	return Vector3(0.0, -STEP_HEIGHT * (1.0 - smoothstep(0.4, 0.9, u)),
 			STEP_START + STEP_ADVANCE * Player.step_progress(u))
 
 
