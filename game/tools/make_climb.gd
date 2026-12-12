@@ -17,6 +17,8 @@ const FPS := 30.0
 const HANG_ORIGIN := Vector3(0.0, -197.75, -9.6)   # where the hanging figure's feet origin sits
 const STAND_Z := 29.5                              # where she stands at the end
 const ARMS := [["LeftArm", "LeftForeArm", "LeftHand"], ["RightArm", "RightForeArm", "RightHand"]]
+const TOES := ["LeftToeBase", "RightToeBase"]
+const ROPE_FOOT_APART := 4.5          # cm from the rope to the middle of each foot
 const LEGS := [["LeftUpLeg", "LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg", "RightFoot"]]
 
 var sk: Skeleton3D
@@ -152,7 +154,7 @@ func _initialize() -> void:
 const ROPE_OUT := "res://art/heroine/anims/rope.res"
 const ROPE_CYCLE := 1.0
 const ROPE_STRIDE := 62.0                 # centimetres per cycle, as in player.gd
-const ROPE_HAND_TOP := 152.0              # height of the wrist at the end of a reach
+const ROPE_HAND_TOP := 148.0              # height of the palm at the end of a reach
 const ROPE_HAND_GRIP := 0.62              # share of the cycle a hand holds on
 const ROPE_FOOT_TOP := 34.0
 const ROPE_FOOT_GRIP := 0.6
@@ -170,6 +172,13 @@ func _make_rope(paths: Dictionary) -> void:
 	var pos_track := out.add_track(Animation.TYPE_POSITION_3D)
 	out.track_set_path(pos_track, paths[hips])
 	var steps := 60
+	var worst_palm := 0.0
+	var worst_foot := 0.0
+	for b: int in idle:
+		sk.set_bone_pose_rotation(b, idle[b])
+	var foot_rest := []
+	for s in 2:
+		foot_rest.append(_g(sk.find_bone(LEGS[s][2])).basis.orthonormalized())
 	for i in steps + 1:
 		var phase := float(i) / steps
 		var turn := phase * TAU
@@ -178,7 +187,7 @@ func _make_rope(paths: Dictionary) -> void:
 		# the body hangs a little behind the rope, rises with each pull and sways
 		# towards the hand that carries her
 		sk.set_bone_pose_position(hips, Vector3(1.5 * sin(turn), 84.0 + 2.5 * sin(turn * 2.0 - 0.6), -33.0))
-		_turn(hips, Quaternion(Vector3.UP, deg_to_rad(7.0) * sin(turn)) * Quaternion(Vector3.RIGHT, deg_to_rad(5.0)))
+		_turn(hips, Quaternion(Vector3.UP, deg_to_rad(4.0) * sin(turn)) * Quaternion(Vector3.RIGHT, deg_to_rad(5.0)))
 		for n in ["Spine02", "Spine01"]:
 			_turn(sk.find_bone(n), Quaternion(Vector3.UP, deg_to_rad(5.0) * sin(turn))
 					* Quaternion(Vector3.RIGHT, deg_to_rad(2.0 + 2.5 * sin(turn * 2.0))))
@@ -187,30 +196,67 @@ func _make_rope(paths: Dictionary) -> void:
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
 			var hand_phase := fposmod(phase + 0.5 * s, 1.0)
-			var wrist := Vector3(side * 3.0, ROPE_HAND_TOP - ROPE_STRIDE * hand_phase, -5.0)
+			# where the middle of the palm has to be: on the rope while it grips,
+			# a little off it while the open hand reaches up
+			var grip := Vector3(0.0, ROPE_HAND_TOP - ROPE_STRIDE * hand_phase, 0.0)
 			if hand_phase > ROPE_HAND_GRIP:
 				var reach := smoothstep(0.0, 1.0, (hand_phase - ROPE_HAND_GRIP) / (1.0 - ROPE_HAND_GRIP))
 				var low := ROPE_HAND_TOP - ROPE_STRIDE * ROPE_HAND_GRIP
-				# the open hand comes off the rope a little on its way up
-				wrist = Vector3(side * (3.0 + 5.0 * sin(reach * PI)), lerpf(low, ROPE_HAND_TOP, reach),
-						-5.0 - 4.0 * sin(reach * PI))
-			_place(ARMS[s], wrist, Vector3(side * 0.9, -0.6, -0.25), 1.0, 0.0, 1.0, 0.97)
+				# the open hand slides up along the rope, it never leaves it
+				grip = Vector3(side * 3.0 * sin(reach * PI), lerpf(low, ROPE_HAND_TOP, reach), 0.0)
+			var elbow := Vector3(side * 0.9, -0.6, -0.25)
+			var wrist := grip + Vector3(side * 3.0, -6.0, -5.0)
+			for pass_nr in 5:
+				_place(ARMS[s], wrist, elbow, 1.0, 0.0, 1.0, 0.97)
+				wrist += grip - _palm(s)
+			_place(ARMS[s], wrist, elbow, 1.0, 0.0, 1.0, 0.97)
+			if hand_phase <= ROPE_HAND_GRIP:
+				worst_palm = maxf(worst_palm, (_palm(s) - grip).length())
 			var foot_phase := fposmod(phase * 2.0 + 0.25 + 0.06 * s, 1.0)
-			var ankle := Vector3(side * 5.0, ROPE_FOOT_TOP - 0.5 * ROPE_STRIDE * foot_phase - 5.0 * s, 1.0 - 3.0 * s)
+			# the rope runs between the boots: the middle of each foot, halfway
+			# from ankle to toes, sits right beside it
+			var hold := Vector3(side * ROPE_FOOT_APART, ROPE_FOOT_TOP - 0.5 * ROPE_STRIDE * foot_phase - 5.0 * s, 0.0)
 			if foot_phase > ROPE_FOOT_GRIP:
 				var draw := smoothstep(0.0, 1.0, (foot_phase - ROPE_FOOT_GRIP) / (1.0 - ROPE_FOOT_GRIP))
 				var low := ROPE_FOOT_TOP - 0.5 * ROPE_STRIDE * ROPE_FOOT_GRIP - 5.0 * s
-				ankle = Vector3(side * (5.0 + 2.0 * sin(draw * PI)), lerpf(low, ROPE_FOOT_TOP - 5.0 * s, draw), 1.0 - 3.0 * s)
-			_place(LEGS[s], ankle, Vector3(side * 0.75, 0.1, 1.0), 1.0, 0.0, 1.0, 0.98)
-			# toes point down along the rope
-			_turn(sk.find_bone(LEGS[s][2]), Quaternion(Vector3.RIGHT, deg_to_rad(35.0)))
+				hold.y = lerpf(low, ROPE_FOOT_TOP - 5.0 * s, draw)
+			var foot := sk.find_bone(LEGS[s][2])
+			var toes := sk.find_bone(TOES[s])
+			var ankle := hold
+			for pass_nr in 4:
+				_place(LEGS[s], ankle, Vector3(side * 0.75, 0.1, 1.0), 1.0, 0.0, 1.0, 0.98)
+				# toes point down along the rope, always at the same angle
+				var parent := _g(sk.get_bone_parent(foot)).basis.orthonormalized()
+				sk.set_bone_pose_rotation(foot, (parent.inverse() * (Basis(Vector3.RIGHT, deg_to_rad(35.0))
+						* foot_rest[s])).get_rotation_quaternion())
+				var middle := (_g(foot).origin + _g(toes).origin) * 0.5
+				ankle.x += hold.x - middle.x
+				ankle.z += hold.z - middle.z
+				if pass_nr == 3:
+					worst_foot = maxf(worst_foot, Vector2(hold.x - middle.x, hold.z - middle.z).length())
 		for b: int in paths:
 			out.rotation_track_insert_key(rot_track[b], phase * ROPE_CYCLE, sk.get_bone_pose_rotation(b))
 		out.position_track_insert_key(pos_track, phase * ROPE_CYCLE, sk.get_bone_pose_position(hips))
+	# pin every joint's place in its parent too: other clips leave the limbs a
+	# touch longer or shorter, and hands and feet would then miss the rope
+	for b: int in paths:
+		if b == hips:
+			continue
+		var t := out.add_track(Animation.TYPE_POSITION_3D)
+		out.track_set_path(t, paths[b])
+		out.position_track_insert_key(t, 0.0, sk.get_bone_pose_position(b))
+		out.position_track_insert_key(t, ROPE_CYCLE, sk.get_bone_pose_position(b))
 	out.loop_mode = Animation.LOOP_LINEAR
 	out.resource_name = "rope"
 	var err := ResourceSaver.save(out, ROPE_OUT)
-	print("rope  %.2fs  %s" % [out.length, "ok" if err == OK else "FAILED"])
+	print("rope  %.2fs  %s   gripping palms at most %.1f cm off the rope, feet %.1f cm" % [out.length,
+			"ok" if err == OK else "FAILED", worst_palm, worst_foot])
+
+
+## Middle of the palm of hand s (0 left, 1 right).
+func _palm(s: int) -> Vector3:
+	var hand := _g(sk.find_bone(ARMS[s][2]))
+	return hand.origin + hand.basis.orthonormalized().y * 7.0
 
 
 # ------------------------------------------------------------------ step

@@ -17,6 +17,7 @@ var ang_vel := 0.0
 var last_angle := 0.0
 var rider_at := 0.0                # distance of the rider's hands from the top, 0 = nobody on it
 var weight_at := 0.0               # distance of the rider's centre of mass from the top
+var held_to := 0.0                 # the rope is straight down to here: the rider's feet clamp it
 var _push := 0.0
 var _tail := 0.0                   # angle of the loose end below the rider
 var _tail_vel := 0.0
@@ -58,7 +59,7 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	var points := PackedVector2Array([Vector2.ZERO])
-	var taut := rider_at if rider_at > 0.0 else 0.0
+	var taut := minf(held_to, length) if rider_at > 0.0 else 0.0
 	var at := Vector2.ZERO
 	if taut > 0.0:
 		at = direction() * taut

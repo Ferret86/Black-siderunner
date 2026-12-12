@@ -8,7 +8,7 @@ const MODEL_PATH := "res://art/heroine/heroine.glb"
 const ANIM_DIR := "res://art/heroine/anims"
 ## clips made by tools/extract_anims.gd
 const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "step", "slide", "swing", "ladder", "rope"]
-const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0, "step": 0.12, "rope": 0.18}
+const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0, "step": 0.12, "rope": 0.12}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
@@ -63,6 +63,7 @@ var _swinging := false
 var _on_rope := false                # holding a hanging rope with hands and feet
 var _rope_phase := 0.0
 var _rope_rate := 0.0
+var _rope_hold := 0.0                # 0..1: how firmly the figure is locked to the hanging rope
 var _rope_angle := 0.0
 var _swing_speed := 0.0
 var _swing_side := 0.0
@@ -133,8 +134,11 @@ func set_motion(velocity: Vector2, on_floor: bool, delta: float) -> void:
 		elif _current == "rope" and _anim.current_animation == "game/rope":
 			# the game decides where the climbing cycle stands, so that the grips stay put
 			var length := _anim.current_animation_length
-			_anim.speed_scale = _rope_rate * length
-			_anim.seek(_rope_phase * length, true)
+			# the player advances the clip once more before the picture is drawn
+			# (while she catches the rope the clip must run, or the blend into it stalls)
+			# locked on: the clip shows exactly the moment of the climb the body is at
+			_anim.speed_scale = 0.0 if _rope_hold >= 1.0 else 1.0
+			_anim.seek(fposmod(_rope_phase * length - _anim.speed_scale * delta, length), true)
 
 
 ## rope_to: where the rope leads from the hands (global pixels) while swinging.
@@ -170,10 +174,13 @@ func _follow_rope(delta: float) -> void:
 	var follow := clampf(BODY_FOLLOW * delta, 0.0, 1.0)
 	if _on_rope:
 		_lean_speed = 0.0
-		_lean = lerp_angle(_lean, _rope_angle, clampf(30.0 * delta, 0.0, 1.0))
+		# exactly in line with the rope; only the moment of catching it is eased in
+		_rope_hold = minf(_rope_hold + delta / 0.15, 1.0)
+		_lean = lerp_angle(_lean, _rope_angle, _rope_hold)
 		_legs = lerpf(_legs, 0.0, follow * 2.0)
 		_tuck = lerpf(_tuck, 0.0, follow * 2.0)
 		return
+	_rope_hold = 0.0
 	var target := clampf(_rope_angle * LEAN_SHARE, -LEAN_MAX, LEAN_MAX) if _swinging else _run_lean
 	_lean_speed += ((target - _lean) * LEAN_SPRING - _lean_speed * LEAN_DAMP) * delta
 	_lean += _lean_speed * delta
@@ -236,6 +243,12 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	# on the rope she turns about her hands, on the ground about her feet
 	_lean_pivot = _lean_pivot.lerp(ROPE_HANDS if _swinging else Vector2(0.0, _base_y + PIXEL_HEIGHT * 0.5),
 			clampf(LEAN_SPRING * 0.1 * delta, 0.0, 1.0))
+	if _on_rope:
+		# the hanging rope runs through the body's centre: turn about it, with nothing added
+		_lean_pivot = _lean_pivot.lerp(Vector2.ZERO, _rope_hold)
+		_offset = _offset.lerp(Vector2.ZERO, _rope_hold)
+		_dip *= 1.0 - _rope_hold
+		_dip_speed *= 1.0 - _rope_hold
 	# the knees give a little when she pushes off, brakes or plants a foot to turn
 	_dip_speed += (-_dip * DIP_SPRING - _dip_speed * DIP_DAMP) * delta
 	_dip = clampf(_dip + _dip_speed * delta, -2.0, DIP_MAX)

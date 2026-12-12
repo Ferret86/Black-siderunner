@@ -66,6 +66,7 @@ const SWING_RELEASE_BOOST := 260.0
 const ROPE_GRAB_REACH := 26.0      # how close the hands must come to the rope to catch it
 const ROPE_TOP := 60.0             # closest the hands get to the top
 const ROPE_FOOT_ROOM := 140.0      # rope that must stay below the hands for the feet
+const ROPE_FEET := 128.0           # from her hands down to below her feet
 const ROPE_STRIDE := 62.0 * 150.0 / 170.0
 const ROPE_CLIMB_UP := 78.0        # pixels per second
 const ROPE_CLIMB_DOWN := 125.0
@@ -166,13 +167,13 @@ func _physics_process(delta: float) -> void:
 		State.SWING: _swing(delta, dir)
 		State.ROPE: _on_rope(delta, dir)
 	_show_ledge()
-	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	# with the rope hooked but still standing on a platform she just walks
 	var on_rope := state == State.SWING and is_instance_valid(_anchor) and not is_on_floor()
 	if state == State.ROPE and is_instance_valid(_rope):
 		_view.set_rope_climb(_rope.angle, _rope_phase, _rope_rate)
 	else:
 		_view.set_rope(on_rope, _anchor.global_position if on_rope else Vector2.ZERO, velocity, facing)
+	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
 	queue_redraw()
 
@@ -417,6 +418,7 @@ func _try_rope() -> bool:
 		rope.ang_vel += velocity.dot(Vector2(along.y, -along.x)) / weight_at * 0.8
 		rope.rider_at = _rope_at
 		rope.weight_at = weight_at
+		rope.held_to = _rope_at + ROPE_FEET
 		_can_cut_jump = false
 		state = State.ROPE
 		return true
@@ -458,6 +460,7 @@ func _on_rope(delta: float, dir: float) -> void:
 
 	_rope.rider_at = _rope_at
 	_rope.weight_at = _rope_at - HeroineView.ROPE_HANDS.y
+	_rope.held_to = _rope_at + ROPE_FEET
 	var to := _rope.point_at(_rope.weight_at)
 	if not _is_free(to, SIZE - Vector2(6, 6)):
 		# something is in the way: swing back if that helps, otherwise let go
