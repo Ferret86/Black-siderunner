@@ -5,6 +5,8 @@ extends SceneTree
 var level: LevelBase
 var player: Player
 var failures := 0
+var gate_opened := false
+var gate_shut_again := false
 
 
 func _initialize() -> void:
@@ -18,6 +20,8 @@ func _initialize() -> void:
 			% [level.checkpoints.size(), level.reached + 1])
 	_check(level.finished, "reaches the gate (at %s after %.1f s, %d falls)" % [player.global_position, level.time, level.falls])
 	_check(level.falls == 0, "without falling")
+	_check(gate_opened and gate_shut_again, "the gate opens while she stands on the plate and shuts when she walks on")
+	await _climb_out_of_dip()
 	print("RESULT: %s" % ("ALL PASSED" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -43,8 +47,32 @@ func _tap(action: String) -> void:
 	Input.action_release(action)
 
 
+## Falling into the dip under the first ring must cost nothing: she gets out again.
+func _climb_out_of_dip() -> void:
+	player.respawn(Vector2(6400, -830 - 67))
+	for i in 20:
+		await physics_frame
+	Input.action_press("move_right")
+	var out := false
+	for i in 600:
+		await physics_frame
+		var p := player.global_position
+		if player.is_on_floor() and p.y > -1000.0 and p.x > 6570.0 and p.x < 6600.0:
+			Input.action_press("jump")
+		if player.state == Player.State.LEDGE:
+			Input.action_release("jump")
+			await _tap("move_up")
+		if player.is_on_floor() and p.y < -1100.0 and p.x > 6720.0:
+			out = true
+			break
+	Input.action_release("move_right")
+	Input.action_release("jump")
+	_check(out, "climbs out of the dip under the first ring (at %s)" % player.global_position.round())
+
+
 func _play() -> void:
-	var hooked_once := false
+	var hooks_thrown := 0
+	var crate_side := 0               # 0 coming up to the crate, 1 shoving it back, 2 done
 	var last_mark := -2
 	var jump_frames := 0
 	for i in 5400:
@@ -57,6 +85,7 @@ func _play() -> void:
 		var p := player.global_position
 		var on_floor := player.is_on_floor()
 		var right := true
+		var left := false
 		var up := false
 		match player.state:
 			Player.State.LEDGE:
@@ -79,7 +108,7 @@ func _play() -> void:
 				if past and player.velocity.x > 250.0 and player.velocity.y < 0.0:
 					await _tap("jump")
 			Player.State.AIR:
-				if hooked_once and p.x > 6450.0 and p.x < 6750.0 and p.y > -1400.0:
+				if p.x > 8450.0 and p.x < 8750.0 and p.y > -1400.0:
 					await _tap("grapple")
 			Player.State.GROUND:
 				if on_floor:
@@ -90,15 +119,35 @@ func _play() -> void:
 					if p.y < -500.0 and p.y > -700.0 and p.x > 5370.0 and p.x < 5500.0:
 						right = false                 # under the long rope: take hold of it
 						up = true
-					if p.y < -1100.0 and p.x > 6060.0 and p.x < 6100.0 and not hooked_once:
-						hooked_once = true
-						_hold("move_right", false)
-						await _tap("grapple")
-						for wait in 14:
-							await physics_frame
+					# the two places where she throws the hook from standing
+					for k in 2:
+						var spot: float = [6060.0, 8060.0][k]
+						if p.y < -1100.0 and p.x > spot and p.x < spot + 40.0 and hooks_thrown == k:
+							hooks_thrown += 1
+							_hold("move_right", false)
+							await _tap("grapple")
+							for wait in 14:
+								await physics_frame
+					# the gate: over the crate, shove it back onto the plate, through
+					if p.y < -1100.0 and p.x > 6900.0 and p.x < 7760.0:
+						var crate: Crate = level.get_tree().get_nodes_in_group("crate")[0]
+						if level.plate_down(0) and p.x < 7200.0:
+							gate_opened = gate_opened or level.door_open(0) > 0.9
+						if crate_side == 0:
+							gate_shut_again = gate_shut_again or (p.x > 7250.0 and level.door_open(0) == 0.0)
+							if p.x > 7290.0 and p.x < 7315.0:
+								jump_frames = 24
+							if p.x > crate.global_position.x + 60.0:
+								crate_side = 1
+						elif crate_side == 1:
+							right = false
+							left = true
+							if level.plate_down(0) and crate.global_position.x < 7110.0:
+								crate_side = 2
 		jump_frames -= 1
 		_hold("jump", jump_frames > 0)
 		_hold("move_right", right)
+		_hold("move_left", left)
 		_hold("move_up", up)
-	for action in ["move_right", "move_up"]:
+	for action in ["move_right", "move_left", "move_up", "jump"]:
 		_hold(action, false)

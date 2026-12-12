@@ -6,6 +6,9 @@ extends Node2D
 const BLOCK_COLOR := Color(0.24, 0.27, 0.31)
 const EDGE_COLOR := Color(0.45, 0.5, 0.56)
 const ROPE_COLOR := Color(0.9, 0.8, 0.55)
+const PLATE_WIDTH := 90.0
+const DOOR_OPEN_TIME := 0.5
+const DOOR_SHUT_TIME := 0.25
 const MARK_REACH := Vector2(70.0, 150.0)      # how close she must come to a checkpoint or the goal
 
 var title := ""
@@ -17,6 +20,9 @@ var ropes := []                               # [top, length]
 var checkpoints: Array[Vector2] = []          # points on the ground
 var goal := Vector2.INF                       # point on the ground; INF: no goal
 var signs := []                               # [point on the ground, text]
+var crates: Array[Vector2] = []               # points on the ground where a crate stands
+var doors: Array[Rect2] = []                  # gates that open while one of their plates is pressed
+var plates := []                              # [point on the ground, index of the door it opens]
 var help := ""
 
 var player: Player
@@ -24,6 +30,9 @@ var reached := -1                             # index of the last checkpoint tou
 var finished := false
 var falls := 0
 var time := 0.0
+var _door_bodies: Array[StaticBody2D] = []
+var _door_open: Array[float] = []             # 0 shut .. 1 open
+var _plate_down: Array[bool] = []
 var _hud: Label
 var _banner: Label
 
@@ -50,6 +59,24 @@ func _ready() -> void:
 		rope.position = entry[0]
 		rope.length = entry[1]
 		add_child(rope)
+
+	for rect in doors:
+		var body := StaticBody2D.new()
+		var collider := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = rect.size
+		collider.shape = shape
+		body.position = rect.get_center()
+		body.add_child(collider)
+		add_child(body)
+		_door_bodies.append(body)
+		_door_open.append(0.0)
+	for entry in plates:
+		_plate_down.append(false)
+	for point in crates:
+		var crate := Crate.new()
+		crate.position = point + Vector2(0.0, -Crate.SIZE * 0.5)
+		add_child(crate)
 
 	for entry in signs:
 		var text := Label.new()
@@ -91,9 +118,10 @@ func _physics_process(delta: float) -> void:
 	var at := player.global_position
 	if at.y > kill_y:
 		falls += 1
-		player.respawn(restart_point())
+		_restart()
 	elif Input.is_action_just_pressed("restart"):
-		player.respawn(restart_point())
+		_restart()
+	_work_doors(delta)
 	for i in checkpoints.size():
 		if i > reached and _near(at, checkpoints[i]):
 			reached = i
@@ -103,6 +131,53 @@ func _physics_process(delta: float) -> void:
 		_banner.text = "Geschafft!\nZeit %s   Stürze %d" % [_clock(), falls]
 	_hud.text = "%s   Zeit %s   Stürze %d   Kontrollpunkt %d/%d\n%s" % [title, _clock(), falls,
 			reached + 1, checkpoints.size(), help]
+
+
+func _restart() -> void:
+	player.respawn(restart_point())
+	for crate: Crate in get_tree().get_nodes_in_group("crate"):
+		crate.reset()
+
+
+## Is the plate with this index pressed down right now?
+func plate_down(index: int) -> bool:
+	return _plate_down[index]
+
+
+func door_open(index: int) -> float:
+	return _door_open[index]
+
+
+## A plate is down while she or a crate stands on it; a door is open while one
+## of its plates is down. It closes quickly, but never onto her.
+func _work_doors(delta: float) -> void:
+	var wanted: Array[bool] = []
+	wanted.resize(doors.size())
+	wanted.fill(false)
+	for i in plates.size():
+		var plate: Vector2 = plates[i][0]
+		var down := player.is_on_floor() and _on_plate(player.global_position + Vector2(0.0, Player.SIZE.y * 0.5), 22.0, plate)
+		for crate: Crate in get_tree().get_nodes_in_group("crate"):
+			down = down or _on_plate(crate.global_position + Vector2(0.0, Crate.SIZE * 0.5), Crate.SIZE * 0.5, plate)
+		if down != _plate_down[i]:
+			_plate_down[i] = down
+			queue_redraw()
+		if down:
+			wanted[plates[i][1]] = true
+	for i in doors.size():
+		var rect := doors[i]
+		var under := absf(player.global_position.x - rect.get_center().x) < rect.size.x * 0.5 + Player.SIZE.x * 0.5 + 4.0
+		var to := 1.0 if wanted[i] or (under and _door_open[i] > 0.5) else 0.0
+		var before := _door_open[i]
+		_door_open[i] = move_toward(before, to, delta / (DOOR_OPEN_TIME if to > before else DOOR_SHUT_TIME))
+		if _door_open[i] != before:
+			_door_bodies[i].position = rect.get_center() + Vector2(0.0, -rect.size.y * _door_open[i])
+			queue_redraw()
+
+
+func _on_plate(feet: Vector2, half_width: float, plate: Vector2) -> bool:
+	return absf(feet.y - plate.y) < 14.0 and feet.x + half_width > plate.x - PLATE_WIDTH * 0.5 \
+			and feet.x - half_width < plate.x + PLATE_WIDTH * 0.5
 
 
 func _near(at: Vector2, mark: Vector2) -> bool:
@@ -120,6 +195,16 @@ func _draw() -> void:
 	for point in anchors:
 		draw_circle(point, 14, ROPE_COLOR)
 		draw_circle(point, 7, BLOCK_COLOR)
+	for i in doors.size():
+		var rect := doors[i]
+		draw_rect(Rect2(rect.position + Vector2(0.0, -rect.size.y * _door_open[i]), rect.size), Color(0.5, 0.4, 0.3))
+		draw_rect(Rect2(rect.position + Vector2(0.0, -rect.size.y * _door_open[i]), rect.size), Color(0.3, 0.24, 0.18), false, 5.0)
+	for i in plates.size():
+		# a stone slab that stands proud of the floor and sinks under a weight
+		var plate: Vector2 = plates[i][0]
+		var high := 3.0 if _plate_down[i] else 10.0
+		draw_rect(Rect2(plate.x - PLATE_WIDTH * 0.5, plate.y - high, PLATE_WIDTH, high + 2.0),
+				Color(0.95, 0.7, 0.25) if _plate_down[i] else Color(0.62, 0.56, 0.45))
 	for i in checkpoints.size():
 		# a pole with a pennant; it lights up once she has passed it
 		var foot := checkpoints[i]

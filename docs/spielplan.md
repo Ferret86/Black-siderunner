@@ -213,13 +213,18 @@ Noch offen:
 F1 wechselt zur Testbahn. Übersicht: `docs/preview/level_1_uebersicht.png`.
 
 Reihenfolge: Laufen und Stufen → harmloser Graben → offene Lücke → zwei Kanten → Seil über der Grube
-(schwingen) → langes Seil an der Klippe (klettern) → Schlucht mit zwei Hakenringen → Tor.
-Vier Kontrollpunkte; R setzt zum letzten zurück; Uhr und Sturzzähler laufen mit.
+(schwingen) → langes Seil an der Klippe (klettern) → ein Hakenring über einer harmlosen Senke →
+Druckplatte, Kiste und Tor → Schlucht mit zwei Hakenringen → Ziel.
+Sechs Kontrollpunkte; R setzt zum letzten zurück (Kisten kehren an ihren Platz zurück); Uhr und Sturzzähler laufen mit.
+
+Rätselbausteine (erstes Element aus Gebiet 1): Kiste (`game/scripts/crate.gd`, wird durch Dagegenlaufen
+geschoben), Druckplatte und Tor (in `level_base.gd`). Das Tor ist offen, solange sie oder eine Kiste auf
+der Platte steht. Im Level läuft sie zuerst selbst über die Platte und sieht das Tor auf- und zugehen,
+dann muss sie die Kiste zurück auf die Platte schieben.
 
 - Level werden aus Listen gebaut (`game/scripts/level_base.gd`): Blöcke, Seile, Hakenringe,
   Kontrollpunkte, Ziel, Schilder. Ein neues Level ist eine Datei wie `game/scripts/level_1.gd`.
-- `game/tests/level_1_test.gd` spielt das Level automatisch vom Start bis zum Tor (rund 35 s, ohne Sturz).
-  Nach jeder Änderung an Level oder Bewegung laufen lassen.
-- Offen: Der Wurfhaken wird nicht gefahrlos eingeführt (gleich die Schlucht mit zwei Ringen);
-  Rätsel, Fallen und Tiere aus Gebiet 1 fehlen noch.
-
+- `game/tests/level_1_test.gd` spielt das Level automatisch vom Start bis zum Ziel (rund 46 s, ohne Sturz)
+  und prüft Tor, Platte und den Ausstieg aus der Senke. Nach jeder Änderung an Level oder Bewegung laufen lassen.
+- Offen: Beim Schieben der Kiste läuft sie nur langsam, eine eigene Schiebe-Haltung fehlt.
+  Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.

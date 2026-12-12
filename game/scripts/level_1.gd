@@ -1,7 +1,9 @@
 extends LevelBase
 ## Area 1, level 1: the way to the ruin. Grey boxes only.
 ## Teaches, in this order: running and steps, jumping a gap (first a harmless
-## one), ledges, the hanging rope (swing across, then climb), the grappling hook.
+## one), ledges, the hanging rope (swing across, then climb), the grappling hook
+## (first one ring over a harmless dip), a crate on a pressure plate that opens
+## a gate, and last the chasm with two rings.
 
 func _init() -> void:
 	title = "1-1  Der Weg zur Ruine"
@@ -23,18 +25,27 @@ func _init() -> void:
 		Rect2(4900, -540, 600, 940),
 		Rect2(5330, -1560, 190, 30),        # beam with the long rope up the cliff
 		Rect2(5500, -1100, 600, 1500),      # the cliff
-		Rect2(7200, -960, 800, 1360),       # far side of the chasm
-		Rect2(8000, -2400, 100, 2800),      # right end of the world
+		Rect2(6100, -830, 600, 1230),       # a dip under the first ring: falling in costs nothing
+		Rect2(6700, -1100, 1400, 1500),     # terrace with the gate
+		Rect2(7680, -2400, 80, 1000),       # wall above the gate
+		Rect2(9200, -960, 800, 1360),       # far side of the chasm
+		Rect2(10000, -2400, 100, 2800),     # right end of the world
 	]
 	ropes = [[Vector2(4560, -1110), 440.0], [Vector2(5400, -1530), 900.0]]
-	anchors = [Vector2(6360, -1460), Vector2(6780, -1460)]
-	checkpoints = [Vector2(2900, 0), Vector2(4150, -540), Vector2(5020, -540), Vector2(5750, -1100)]
-	goal = Vector2(7700, -960)
+	anchors = [Vector2(6400, -1460), Vector2(8360, -1460), Vector2(8780, -1460)]
+	checkpoints = [Vector2(2900, 0), Vector2(4150, -540), Vector2(5020, -540), Vector2(5750, -1100),
+			Vector2(6850, -1100), Vector2(7900, -1100)]
+	crates = [Vector2(7420, -1100)]
+	doors = [Rect2(7698, -1400, 44, 300)]
+	plates = [[Vector2(7100, -1100), 0]]         # she crosses it first and sees the gate open and shut
+	goal = Vector2(9700, -960)
 	signs = [
 		[Vector2(-150, 0), "A / D  laufen"],
 		[Vector2(1250, -128), "Leertaste  springen"],
 		[Vector2(3050, 0), "Gegen die Kante springen,\ndann W zum Hochziehen"],
 		[Vector2(4150, -540), "Ins Seil springen.  A / D  Schwung holen,\nLeertaste  abspringen"],
 		[Vector2(5200, -540), "W / S  am Seil klettern"],
-		[Vector2(5900, -1100), "E  Wurfhaken.  Im Schwung Leertaste,\ndann gleich wieder E"],
+		[Vector2(5900, -1100), "E  Wurfhaken werfen, dann loslaufen.\nIm Schwung nach vorn  Leertaste"],
+		[Vector2(7250, -1100), "Die Platte öffnet das Tor,\nsolange etwas darauf steht"],
+		[Vector2(7950, -1100), "Zwei Ringe: im Schwung Leertaste,\ndann gleich wieder E"],
 	]

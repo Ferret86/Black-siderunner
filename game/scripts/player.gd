@@ -212,6 +212,13 @@ func _ground(delta: float, dir: float) -> void:
 	if dir != 0.0 and _try_step(dir):
 		return
 	move_and_slide()
+	# walking against a crate shoves it along, at the crate's pace
+	if dir != 0.0 and is_on_floor():
+		for i in get_slide_collision_count():
+			var hit := get_slide_collision(i)
+			var crate := hit.get_collider() as Crate
+			if crate and hit.get_normal().x * dir < -0.7 and crate.push(dir, delta):
+				velocity.x = dir * Crate.PUSH_SPEED
 	if state == State.GROUND and not is_on_floor():
 		state = State.AIR
 		_coyote = COYOTE_TIME
