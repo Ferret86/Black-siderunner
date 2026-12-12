@@ -68,7 +68,7 @@ func _physics_process(_delta: float) -> void:
 			+ "Kante: gegen die Wand springen, dann W/Leertaste   Wandsprung: Leertaste an der Wand\n" \
 			+ "Wurfhaken: E (W/S = Seil kürzen/verlängern, Leertaste = loslassen)   Neustart: R\n" \
 			+ "Seil: hineinspringen, W/S = klettern, A/D = Schwung holen, Leertaste = abspringen\n" \
-			+ "Zustand: %s" % player.state_name()
+			+ "F1 = erstes Level   Zustand: %s" % player.state_name()
 
 
 func _draw() -> void:

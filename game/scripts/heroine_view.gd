@@ -79,6 +79,8 @@ var _hang_speed := 0.0
 var _on_rope := false                # holding a hanging rope with hands and feet
 var _rope_phase := 0.0
 var _rope_rate := 0.0
+var _rope_rest := 0.0                # 0..1: how much she has settled into holding still on the rope
+var _rest_time := 0.0
 var _rope_hold := 0.0                # 0..1: how firmly the figure is locked to the hanging rope
 var _rope_angle := 0.0
 var _swing_speed := 0.0
@@ -208,11 +210,14 @@ func _follow_rope(delta: float) -> void:
 		_lean_speed = 0.0
 		# exactly in line with the rope; only the moment of catching it is eased in
 		_rope_hold = minf(_rope_hold + delta / 0.15, 1.0)
+		_rest_time += delta
+		_rope_rest = move_toward(_rope_rest, 1.0 if _rope_rate == 0.0 and _rope_hold >= 1.0 else 0.0, delta / 0.5)
 		_lean = lerp_angle(_lean, _rope_angle, _rope_hold)
 		_legs = lerpf(_legs, 0.0, follow * 2.0)
 		_tuck = lerpf(_tuck, 0.0, follow * 2.0)
 		return
 	_rope_hold = 0.0
+	_rope_rest = 0.0
 	var target := clampf(_rope_angle * LEAN_SHARE, -LEAN_MAX, LEAN_MAX) if _swinging else _run_lean
 	_lean_speed += ((target - _lean) * LEAN_SPRING - _lean_speed * LEAN_DAMP) * delta
 	_lean += _lean_speed * delta
@@ -227,6 +232,7 @@ func _after_pose() -> void:
 		return
 	if absf(_legs) >= 0.005 or _tuck >= 0.005:
 		_swing_body()
+	_rest_on_rope()
 	_hold_rope()                              # last: nothing may move the hands off the rope again
 
 
@@ -261,21 +267,33 @@ func _hold_rope() -> void:
 ## Moves one arm (0 left, 1 right) so that the palm lies on a point given in
 ## global pixels. depth: metres towards the viewer.
 func _reach(arm: int, to: Vector2, depth: float, pole: Vector3) -> void:
+	var e := _skeleton.find_bone(ARM_BONES[arm][2])
+	if e < 0:
+		return
+	var local := global_transform.affine_inverse() * to - _sprite.position
+	var k := PIXEL_HEIGHT / MODEL_HEIGHT
+	var world := Vector3(local.x / k, MODEL_HEIGHT * 0.5 - local.y / k, depth)
+	var goal := _skeleton.global_transform.affine_inverse() * world
+	goal = _palm(e).lerp(goal, _grip_weight)
+	_reach_to(arm, goal, (_skeleton.global_transform.basis.inverse() * (_pivot.global_transform.basis * pole)).normalized())
+
+
+## Middle of the palm of a hand bone, in the skeleton's own space (cm).
+func _palm(hand_bone: int) -> Vector3:
+	var hand := _skeleton.get_bone_global_pose(hand_bone)
+	return hand.origin + hand.basis.orthonormalized().y * PALM
+
+
+## Moves one arm so that the palm lies on a point in the skeleton's own space.
+## pole_dir: the side the elbow bends to.
+func _reach_to(arm: int, goal: Vector3, pole_dir: Vector3) -> void:
 	var names: Array = ARM_BONES[arm]
 	var a := _skeleton.find_bone(names[0])
 	var m := _skeleton.find_bone(names[1])
 	var e := _skeleton.find_bone(names[2])
 	if a < 0 or m < 0 or e < 0:
 		return
-	var local := global_transform.affine_inverse() * to - _sprite.position
-	var k := PIXEL_HEIGHT / MODEL_HEIGHT
-	var world := Vector3(local.x / k, MODEL_HEIGHT * 0.5 - local.y / k, depth)
-	var goal := _skeleton.global_transform.affine_inverse() * world
-	var hand := _skeleton.get_bone_global_pose(e)
-	var palm := hand.origin + hand.basis.orthonormalized().y * PALM
-	goal = palm.lerp(goal, _grip_weight)
-	var pole_dir := (_skeleton.global_transform.basis.inverse() * (_pivot.global_transform.basis * pole)).normalized()
-	var wrist := goal - (palm - hand.origin)
+	var wrist := goal - (_palm(e) - _skeleton.get_bone_global_pose(e).origin)
 	for pass_nr in 6:
 		var root := _skeleton.get_bone_global_pose(a).origin
 		var elbow := _skeleton.get_bone_global_pose(m).origin
@@ -292,8 +310,42 @@ func _reach(arm: int, to: Vector2, depth: float, pole: Vector3) -> void:
 		_aim(a, elbow - root, joint - root)
 		_aim(m, _skeleton.get_bone_global_pose(e).origin - _skeleton.get_bone_global_pose(m).origin,
 				root + dir * d - joint)
-		hand = _skeleton.get_bone_global_pose(e)
-		wrist += goal - (hand.origin + hand.basis.orthonormalized().y * PALM)
+		wrist += goal - _palm(e)
+
+
+## Holding still on the hanging rope she is not frozen: she breathes and looks
+## about. Her hands stay exactly where they hold the rope.
+func _rest_on_rope() -> void:
+	if _rope_rest < 0.01:
+		return
+	var holds := []
+	for arm in 2:
+		var names: Array = ARM_BONES[arm]
+		var root := _skeleton.get_bone_global_pose(_skeleton.find_bone(names[0])).origin
+		var elbow := _skeleton.get_bone_global_pose(_skeleton.find_bone(names[1])).origin
+		var hand := _skeleton.find_bone(names[2])
+		var wrist := _skeleton.get_bone_global_pose(hand).origin
+		holds.append([_palm(hand), (elbow - (root + wrist) * 0.5).normalized()])
+	var breath := sin(_rest_time * 1.7) * _rope_rest
+	_bend("Spine02", 0.022 * breath)
+	_bend("Spine01", 0.03 * breath)
+	# her eyes wander: mostly up the rope, now and then out towards the viewer
+	var to_viewer := -1.0 if _target_yaw > 0.0 else 1.0
+	var look := smoothstep(0.2, 0.9, sin(_rest_time * 0.45)) * _rope_rest
+	_turn_bone("Head", Vector3.UP, to_viewer * 0.55 * look)
+	_bend("Head", 0.2 * look + 0.03 * breath)
+	for arm in 2:
+		_reach_to(arm, holds[arm][0], holds[arm][1])
+
+
+## Turns a bone about an axis of the body (x side, y up, z forward).
+func _turn_bone(bone: String, axis: Vector3, angle: float) -> void:
+	var b := _skeleton.find_bone(bone)
+	if b < 0:
+		return
+	var g := _skeleton.get_bone_global_pose(b).basis.orthonormalized()
+	var pb := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(b)).basis.orthonormalized()
+	_skeleton.set_bone_pose_rotation(b, (pb.inverse() * (Basis(axis, angle) * g)).get_rotation_quaternion())
 
 
 ## Turns a bone so that the direction it points in becomes another one.

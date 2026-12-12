@@ -1,0 +1,104 @@
+extends SceneTree
+## Plays level 1 from start to goal with simple rules, to prove it can be done.
+## Run: godot --headless --path game -s tests/level_1_test.gd
+
+var level: LevelBase
+var player: Player
+var failures := 0
+
+
+func _initialize() -> void:
+	level = load("res://scenes/level_1.tscn").instantiate()
+	root.add_child(level)
+	await process_frame
+	await process_frame
+	player = level.player
+	await _play()
+	_check(level.reached == level.checkpoints.size() - 1, "passes all %d checkpoints (got %d)"
+			% [level.checkpoints.size(), level.reached + 1])
+	_check(level.finished, "reaches the gate (at %s after %.1f s, %d falls)" % [player.global_position, level.time, level.falls])
+	_check(level.falls == 0, "without falling")
+	print("RESULT: %s" % ("ALL PASSED" if failures == 0 else "%d FAILED" % failures))
+	quit(1 if failures > 0 else 0)
+
+
+func _check(ok: bool, what: String) -> void:
+	print("%s  %s" % ["ok  " if ok else "FAIL", what])
+	if not ok:
+		failures += 1
+
+
+func _hold(action: String, on: bool) -> void:
+	if on != Input.is_action_pressed(action):
+		if on:
+			Input.action_press(action)
+		else:
+			Input.action_release(action)
+
+
+func _tap(action: String) -> void:
+	Input.action_press(action)
+	await physics_frame
+	await physics_frame
+	Input.action_release(action)
+
+
+func _play() -> void:
+	var hooked_once := false
+	var last_mark := -2
+	var jump_frames := 0
+	for i in 5400:
+		await physics_frame
+		if level.finished:
+			break
+		if level.reached != last_mark:
+			last_mark = level.reached
+			print("      checkpoint %d at %.1f s" % [level.reached + 1, level.time])
+		var p := player.global_position
+		var on_floor := player.is_on_floor()
+		var right := true
+		var up := false
+		match player.state:
+			Player.State.LEDGE:
+				up = true
+			Player.State.ROPE:
+				var rope: Rope = player._rope
+				if rope.length < 600.0:
+					# the rope over the pit: work up a swing, let go on the way forward
+					if rope.angle > 0.5 and rope.ang_vel > 0.0:
+						await _tap("jump")
+				else:
+					# the long rope: up until her feet are above the cliff, then across
+					var high_enough := p.y < -1100.0 - 66.0 - 60.0
+					up = not high_enough
+					right = high_enough
+					if high_enough and rope.angle > 0.2 and rope.ang_vel >= 0.0:
+						await _tap("jump")
+			Player.State.SWING:
+				var past := p.x > player._anchor.global_position.x + 150.0
+				if past and player.velocity.x > 250.0 and player.velocity.y < 0.0:
+					await _tap("jump")
+			Player.State.AIR:
+				if hooked_once and p.x > 6450.0 and p.x < 6750.0 and p.y > -1400.0:
+					await _tap("grapple")
+			Player.State.GROUND:
+				if on_floor:
+					# jumps: the two gaps, the two ledges, into the rope over the pit
+					for edge: float in [1480.0, 2480.0, 3180.0, 3590.0, 4275.0]:
+						if p.x > edge and p.x < edge + 25.0:
+							jump_frames = 24          # a full jump: the key is held
+					if p.y < -500.0 and p.y > -700.0 and p.x > 5370.0 and p.x < 5500.0:
+						right = false                 # under the long rope: take hold of it
+						up = true
+					if p.y < -1100.0 and p.x > 6060.0 and p.x < 6100.0 and not hooked_once:
+						hooked_once = true
+						_hold("move_right", false)
+						await _tap("grapple")
+						for wait in 14:
+							await physics_frame
+		jump_frames -= 1
+		_hold("jump", jump_frames > 0)
+		_hold("move_right", right)
+		_hold("move_up", up)
+	for action in ["move_right", "move_up"]:
+		_hold(action, false)

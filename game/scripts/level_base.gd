@@ -1,0 +1,135 @@
+class_name LevelBase
+extends Node2D
+## Builds a grey-box level from plain lists and runs it: checkpoints, a goal,
+## falling into the depths, a clock. A level script fills the lists in _init().
+
+const BLOCK_COLOR := Color(0.24, 0.27, 0.31)
+const EDGE_COLOR := Color(0.45, 0.5, 0.56)
+const ROPE_COLOR := Color(0.9, 0.8, 0.55)
+const MARK_REACH := Vector2(70.0, 150.0)      # how close she must come to a checkpoint or the goal
+
+var title := ""
+var spawn := Vector2(0, -67)
+var kill_y := 900.0
+var blocks: Array[Rect2] = []                 # x, y (top), width, height
+var anchors: Array[Vector2] = []              # rings for the grappling hook
+var ropes := []                               # [top, length]
+var checkpoints: Array[Vector2] = []          # points on the ground
+var goal := Vector2.INF                       # point on the ground; INF: no goal
+var signs := []                               # [point on the ground, text]
+var help := ""
+
+var player: Player
+var reached := -1                             # index of the last checkpoint touched
+var finished := false
+var falls := 0
+var time := 0.0
+var _hud: Label
+var _banner: Label
+
+
+func _ready() -> void:
+	for rect in blocks:
+		var body := StaticBody2D.new()
+		var collider := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = rect.size
+		collider.shape = shape
+		body.position = rect.get_center()
+		body.add_child(collider)
+		add_child(body)
+
+	for point in anchors:
+		var anchor := Node2D.new()
+		anchor.position = point
+		anchor.add_to_group("grapple_anchor")
+		add_child(anchor)
+
+	for entry in ropes:
+		var rope := Rope.new()
+		rope.position = entry[0]
+		rope.length = entry[1]
+		add_child(rope)
+
+	for entry in signs:
+		var text := Label.new()
+		text.text = entry[1]
+		text.add_theme_font_size_override("font_size", 20)
+		text.add_theme_color_override("font_color", Color(0.75, 0.8, 0.86))
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		text.size = Vector2(420, 60)
+		text.position = entry[0] + Vector2(-210, -300)
+		add_child(text)
+
+	player = Player.new()
+	player.position = spawn
+	add_child(player)
+
+	var layer := CanvasLayer.new()
+	_hud = Label.new()
+	_hud.position = Vector2(24, 16)
+	_hud.add_theme_font_size_override("font_size", 22)
+	layer.add_child(_hud)
+	_banner = Label.new()
+	_banner.add_theme_font_size_override("font_size", 54)
+	_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_banner.position = Vector2(-400, 180)
+	_banner.size = Vector2(800, 160)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	layer.add_child(_banner)
+	add_child(layer)
+
+
+## Where she starts again: the last checkpoint, or the start of the level.
+func restart_point() -> Vector2:
+	return (checkpoints[reached] + Vector2(0, -67)) if reached >= 0 else spawn
+
+
+func _physics_process(delta: float) -> void:
+	if not finished:
+		time += delta
+	var at := player.global_position
+	if at.y > kill_y:
+		falls += 1
+		player.respawn(restart_point())
+	elif Input.is_action_just_pressed("restart"):
+		player.respawn(restart_point())
+	for i in checkpoints.size():
+		if i > reached and _near(at, checkpoints[i]):
+			reached = i
+			queue_redraw()
+	if not finished and goal != Vector2.INF and _near(at, goal):
+		finished = true
+		_banner.text = "Geschafft!\nZeit %s   Stürze %d" % [_clock(), falls]
+	_hud.text = "%s   Zeit %s   Stürze %d   Kontrollpunkt %d/%d\n%s" % [title, _clock(), falls,
+			reached + 1, checkpoints.size(), help]
+
+
+func _near(at: Vector2, mark: Vector2) -> bool:
+	return absf(at.x - mark.x) < MARK_REACH.x and at.y < mark.y and at.y > mark.y - MARK_REACH.y
+
+
+func _clock() -> String:
+	return "%d:%04.1f" % [int(time / 60.0), fmod(time, 60.0)]
+
+
+func _draw() -> void:
+	for rect in blocks:
+		draw_rect(rect, BLOCK_COLOR)
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 6)), EDGE_COLOR)
+	for point in anchors:
+		draw_circle(point, 14, ROPE_COLOR)
+		draw_circle(point, 7, BLOCK_COLOR)
+	for i in checkpoints.size():
+		# a pole with a pennant; it lights up once she has passed it
+		var foot := checkpoints[i]
+		var lit := i <= reached
+		draw_line(foot, foot + Vector2(0, -120), EDGE_COLOR, 5.0)
+		draw_colored_polygon(PackedVector2Array([foot + Vector2(3, -120), foot + Vector2(58, -102), foot + Vector2(3, -84)]),
+				Color(0.95, 0.7, 0.25) if lit else Color(0.4, 0.43, 0.48))
+	if goal != Vector2.INF:
+		# the gate of the ruin
+		for side in [-1.0, 1.0]:
+			draw_rect(Rect2(goal + Vector2(side * 70.0 - 14.0, -220.0), Vector2(28, 220)), EDGE_COLOR)
+		draw_rect(Rect2(goal + Vector2(-100, -250), Vector2(200, 34)), EDGE_COLOR)
+		draw_rect(Rect2(goal + Vector2(-56, -216), Vector2(112, 216)), Color(0.95, 0.7, 0.25, 0.25))
