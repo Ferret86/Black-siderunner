@@ -75,6 +75,9 @@ const ROPE_PUSH := 380.0           # sideways pull she adds when working up a sw
 const ROPE_JUMP := Vector2(140.0, -520.0)
 const ROPE_REGRAB_BLOCK := 0.45
 
+const HURT_TIME := 0.6             # how long a hit throws her before she starts again
+const HURT_THROW := Vector2(240.0, -560.0)
+
 var state: State = State.AIR
 var facing := 1
 
@@ -95,6 +98,7 @@ var _step_from := Vector2.ZERO
 var _step_rise := 0.0
 var _step_speed := 0.0
 var _anchor: Node2D
+var hurt := 0.0                      # seconds left of being thrown by a hit; she cannot act
 var _held: Crate                     # the crate she has hold of (grab key)
 var _thrown_at: Node2D             # the anchor the hook is flying to
 var _rope_len := 0.0
@@ -138,8 +142,17 @@ func state_name() -> String:
 	return State.keys()[state]
 
 
+## Something hurt her: she is thrown away from it and cannot act for a moment.
+func hit(from_x: float) -> void:
+	respawn(global_position)
+	hurt = HURT_TIME
+	var away := signf(global_position.x - from_x)
+	velocity = Vector2((away if away != 0.0 else -float(facing)) * HURT_THROW.x, HURT_THROW.y)
+
+
 func respawn(at: Vector2) -> void:
 	_set_crouched(false)
+	hurt = 0.0
 	global_position = at
 	velocity = Vector2.ZERO
 	_anchor = null
@@ -164,8 +177,15 @@ func _physics_process(delta: float) -> void:
 		_buffer = JUMP_BUFFER
 	_follow_throw()
 	var dir := signf(Input.get_axis("move_left", "move_right"))
-
-	match state:
+	if hurt > 0.0:
+		hurt = maxf(hurt - delta, 0.0)
+		_buffer = 0.0
+		_held = null
+		state = State.AIR
+		velocity.x = move_toward(velocity.x, 0.0, (1400.0 if is_on_floor() else 200.0) * delta)
+		velocity.y = minf(velocity.y + FALL_GRAVITY * delta, MAX_FALL)
+		move_and_slide()
+	else: match state:
 		State.GROUND: _ground(delta, dir)
 		State.AIR: _air(delta, dir)
 		State.LEDGE: _ledge()
@@ -199,6 +219,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_view.set_push(false)
 	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
+	# a hit shows: she flashes red while she is thrown
+	_view.modulate = Color(1.0, 0.45, 0.4) if hurt > 0.0 and fmod(hurt, 0.16) > 0.08 else Color.WHITE
 	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
 	if hook_at:
 		_line.hold(hook_at.global_position, _view.rope_grip(), (_rope_len + HeroineView.HOOK_HANDS.y) if hooked else 0.0)

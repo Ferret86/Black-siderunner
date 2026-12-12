@@ -214,8 +214,8 @@ F1 wechselt zur Testbahn. Übersicht: `docs/preview/level_1_uebersicht.png`.
 
 Reihenfolge: Laufen und Stufen → harmloser Graben → offene Lücke → Stacheln → zwei Kanten → Seil über der Grube
 (schwingen) → langes Seil an der Klippe (klettern) → ein Hakenring über einer harmlosen Senke →
-Druckplatte, Kiste und Tor → Schlucht mit zwei Hakenringen → Ziel.
-Sechs Kontrollpunkte; R setzt zum letzten zurück (Kisten kehren an ihren Platz zurück); Uhr und Sturzzähler laufen mit.
+Druckplatte, Kiste und Tor → Schlucht mit zwei Hakenringen → zwei brüchige Platten → Ziel.
+Sieben Kontrollpunkte; R setzt zum letzten zurück (Kisten kehren an ihren Platz zurück); Uhr und Sturzzähler laufen mit.
 
 Rätselbausteine (erstes Element aus Gebiet 1): Kiste (`game/scripts/crate.gd`, wird durch Dagegenlaufen
 geschoben), Druckplatte und Tor (in `level_base.gd`). Das Tor ist offen, solange sie oder eine Kiste auf
@@ -242,6 +242,12 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   (`_pull_pose` in `heroine_view.gd`: zurückgelehnt, Knie gebeugt, Hände an der Oberkante); eine Pose vom
   Autor fehlt noch. Vorschau: `docs/preview/heldin_ziehen.gif`.
 - Stacheln (erste Falle aus Gebiet 1): Liste `spikes` in `level_base.gd`; Berühren kostet einen Sturz und
-  setzt zum Kontrollpunkt zurück. Noch ohne Treffer-Reaktion der Heldin. Vorschau: `docs/preview/level_1_stacheln.gif`.
-  Die Übersicht `level_1_uebersicht.png` zeigt die Stacheln noch nicht.
+  setzt zum Kontrollpunkt zurück. Vorschau: `docs/preview/level_1_stacheln.gif`.
+- Treffer-Reaktion: `Player.hit()` wirft sie vom Hindernis weg (0,6 s ohne Steuerung, rotes Blinken), erst
+  danach folgt der Neustart. Eine eigene Treffer-Animation fehlt noch (sie zeigt die Sprung-/Fall-Pose).
+  Vorschau: `docs/preview/level_1_treffer.gif`.
+- Brüchige Platten (zweite Falle): Liste `crumbles` in `level_base.gd`; eine Platte wackelt ab dem ersten
+  Schritt 0,45 s, fällt dann weg und ist nach 2,5 s wieder da (beim Neustart sofort). In 1-1 zwei Platten
+  vor dem Ziel, Kontrollpunkt direkt davor. Vorschau: `docs/preview/level_1_bruechige_platten.gif`.
+  Die Übersicht `level_1_uebersicht.png` zeigt Stacheln und brüchige Platten noch nicht.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.

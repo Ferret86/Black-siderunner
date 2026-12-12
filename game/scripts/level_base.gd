@@ -9,6 +9,8 @@ const ROPE_COLOR := Color(0.9, 0.8, 0.55)
 const PLATE_WIDTH := 90.0
 const DOOR_OPEN_TIME := 0.5
 const DOOR_SHUT_TIME := 0.25
+const CRUMBLE_HOLD := 0.45                    # seconds a crumbling slab bears her before it drops
+const CRUMBLE_BACK := 2.5                     # seconds until it is there again
 const MARK_REACH := Vector2(70.0, 150.0)      # how close she must come to a checkpoint or the goal
 
 var title := ""
@@ -24,6 +26,7 @@ var crates: Array[Vector2] = []               # points on the ground where a cra
 var doors: Array[Rect2] = []                  # gates that open while one of their plates is pressed
 var plates := []                              # [point on the ground, index of the door it opens]
 var spikes: Array[Rect2] = []                 # x, y (tips), width, height; touching them costs a fall
+var crumbles: Array[Rect2] = []               # slabs that drop away shortly after she steps on them
 var help := ""
 
 var player: Player
@@ -34,6 +37,9 @@ var time := 0.0
 var _door_bodies: Array[StaticBody2D] = []
 var _door_open: Array[float] = []             # 0 shut .. 1 open
 var _plate_down: Array[bool] = []
+var _crumble_bodies: Array[StaticBody2D] = []
+var _crumble_t: Array[float] = []             # 0 whole; counts up from her first step: shaking, then gone
+var _hurt := false                            # she was hit and is being thrown; the restart follows
 var _hud: Label
 var _banner: Label
 
@@ -74,6 +80,17 @@ func _ready() -> void:
 		_door_open.append(0.0)
 	for entry in plates:
 		_plate_down.append(false)
+	for rect in crumbles:
+		var body := StaticBody2D.new()
+		var collider := CollisionShape2D.new()
+		var shape := RectangleShape2D.new()
+		shape.size = rect.size
+		collider.shape = shape
+		body.position = rect.get_center()
+		body.add_child(collider)
+		add_child(body)
+		_crumble_bodies.append(body)
+		_crumble_t.append(0.0)
 	for point in crates:
 		var crate := Crate.new()
 		crate.position = point + Vector2(0.0, -Crate.SIZE * 0.5)
@@ -118,17 +135,23 @@ func _physics_process(delta: float) -> void:
 		time += delta
 	var at := player.global_position
 	if at.y > kill_y:
-		falls += 1
+		if not _hurt:
+			falls += 1
 		_restart()
+	elif _hurt:
+		if player.hurt <= 0.0:
+			_restart()
 	elif _on_spikes(at):
 		falls += 1
-		_restart()
+		_hurt = true
+		player.hit(_spikes_at(at))
 	elif Input.is_action_just_pressed("restart"):
 		_restart()
 	for crate: Crate in get_tree().get_nodes_in_group("crate"):
 		if crate.global_position.y > kill_y:
 			crate.reset()              # lost in the depths: it is back where it stood
 	_work_doors(delta)
+	_work_crumbles(delta)
 	for i in checkpoints.size():
 		if i > reached and _near(at, checkpoints[i]):
 			reached = i
@@ -141,9 +164,40 @@ func _physics_process(delta: float) -> void:
 
 
 func _restart() -> void:
+	_hurt = false
 	player.respawn(restart_point())
+	for i in crumbles.size():
+		_crumble_t[i] = 0.0
+		_crumble_bodies[i].process_mode = Node.PROCESS_MODE_INHERIT
+	queue_redraw()
 	for crate: Crate in get_tree().get_nodes_in_group("crate"):
 		crate.reset()
+
+
+## Is the crumbling slab with this index there (whole or still shaking)?
+func crumble_there(index: int) -> bool:
+	return _crumble_t[index] < CRUMBLE_HOLD
+
+
+## A slab starts to shake when she steps on it, drops away a moment later and
+## is back after a while - but not while she is in its place.
+func _work_crumbles(delta: float) -> void:
+	var feet := player.global_position + Vector2(0.0, Player.SIZE.y * 0.5)
+	for i in crumbles.size():
+		var rect := crumbles[i]
+		if _crumble_t[i] == 0.0:
+			if player.is_on_floor() and absf(feet.y - rect.position.y) < 6.0 \
+					and feet.x + Player.SIZE.x * 0.5 > rect.position.x and feet.x - Player.SIZE.x * 0.5 < rect.end.x:
+				_crumble_t[i] = 0.001
+			continue
+		_crumble_t[i] += delta
+		if _crumble_t[i] >= CRUMBLE_HOLD:
+			_crumble_bodies[i].process_mode = Node.PROCESS_MODE_DISABLED
+		if _crumble_t[i] >= CRUMBLE_HOLD + CRUMBLE_BACK \
+				and not Rect2(player.global_position - Player.SIZE * 0.5, Player.SIZE).grow(4.0).intersects(rect):
+			_crumble_t[i] = 0.0
+			_crumble_bodies[i].process_mode = Node.PROCESS_MODE_INHERIT
+		queue_redraw()
 
 
 ## Is the plate with this index pressed down right now?
@@ -196,6 +250,17 @@ func _on_spikes(at: Vector2) -> bool:
 	return false
 
 
+## The middle of the bed of spikes nearest to her.
+func _spikes_at(at: Vector2) -> float:
+	var best := at.x
+	var far := INF
+	for rect in spikes:
+		if absf(rect.get_center().x - at.x) < far:
+			far = absf(rect.get_center().x - at.x)
+			best = rect.get_center().x
+	return best
+
+
 func _near(at: Vector2, mark: Vector2) -> bool:
 	return absf(at.x - mark.x) < MARK_REACH.x and at.y < mark.y and at.y > mark.y - MARK_REACH.y
 
@@ -216,6 +281,27 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(left, rect.end.y), Vector2(left + wide * 0.5, rect.position.y),
 					Vector2(left + wide, rect.end.y)]), Color(0.78, 0.8, 0.84))
 			draw_line(Vector2(left + wide * 0.5, rect.position.y), Vector2(left + wide, rect.end.y), Color(0.45, 0.47, 0.52), 2.0)
+	for i in crumbles.size():
+		# a cracked slab: it shakes under her, then drops and fades
+		var rect := crumbles[i]
+		var t := _crumble_t[i]
+		var off := Vector2.ZERO
+		var alpha := 1.0
+		if t > 0.0 and t < CRUMBLE_HOLD:
+			off = Vector2(sin(t * 90.0) * 2.0, cos(t * 70.0) * 1.5)
+		elif t >= CRUMBLE_HOLD:
+			var gone := t - CRUMBLE_HOLD
+			off = Vector2(0.0, 1200.0 * gone * gone)
+			alpha = clampf(1.0 - gone * 2.5, 0.0, 1.0)
+			if alpha <= 0.0:
+				continue
+		var slab := Rect2(rect.position + off, rect.size)
+		draw_rect(slab, Color(0.42, 0.38, 0.33, alpha))
+		draw_rect(Rect2(slab.position, Vector2(slab.size.x, 6)), Color(0.66, 0.6, 0.5, alpha))
+		for k in 3:
+			var x := slab.position.x + slab.size.x * (0.25 + 0.25 * k)
+			draw_polyline(PackedVector2Array([Vector2(x, slab.position.y), Vector2(x - 7, slab.position.y + slab.size.y * 0.45),
+					Vector2(x + 5, slab.end.y)]), Color(0.2, 0.18, 0.16, alpha), 2.0)
 	for point in anchors:
 		draw_circle(point, 14, ROPE_COLOR)
 		draw_circle(point, 7, BLOCK_COLOR)

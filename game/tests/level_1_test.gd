@@ -60,9 +60,26 @@ func _spikes_and_edges() -> void:
 		if level.falls > falls:
 			break
 	Input.action_release("move_right")
-	await physics_frame
+	_check(player.hurt > 0.0 and player.velocity.x < 0.0 and player.velocity.y < 0.0,
+			"the spikes throw her back (velocity %s)" % player.velocity.round())
+	for i in 60:
+		await physics_frame
 	_check(level.falls == falls + 1 and absf(player.global_position.x - 2900.0) < 150.0,
 			"spikes cost a fall and put her back at the checkpoint (falls %d, at %s)" % [level.falls - falls, player.global_position.round()])
+	# standing on a crumbling slab drops her; the slab is back after the restart
+	falls = level.falls
+	level.reached = 6
+	player.respawn(Vector2(9480, -960 - 67))
+	var dropped := false
+	for i in 200:
+		await physics_frame
+		dropped = dropped or not level.crumble_there(0)
+		if level.falls > falls:
+			break
+	await physics_frame
+	_check(dropped and level.falls == falls + 1 and level.crumble_there(0) and absf(player.global_position.x - 9290.0) < 10.0,
+			"a crumbling slab drops her and is whole again after the restart (falls %d, at %s)"
+			% [level.falls - falls, player.global_position.round()])
 	var crate: Crate = level.get_tree().get_nodes_in_group("crate")[0]
 	crate.global_position = Vector2(6900, -1100 - Crate.SIZE * 0.5)
 	player.respawn(Vector2(7000, -1100 - 67))

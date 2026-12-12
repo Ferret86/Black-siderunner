@@ -3,7 +3,7 @@ extends LevelBase
 ## Teaches, in this order: running and steps, jumping a gap (first a harmless
 ## one), spikes, ledges, the hanging rope (swing across, then climb), the grappling hook
 ## (first one ring over a harmless dip), a crate on a pressure plate that opens
-## a gate, and last the chasm with two rings.
+## a gate, the chasm with two rings, and last two crumbling slabs before the goal.
 
 func _init() -> void:
 	title = "1-1  Der Weg zur Ruine"
@@ -28,18 +28,20 @@ func _init() -> void:
 		Rect2(6100, -830, 600, 1230),       # a dip under the first ring: falling in costs nothing
 		Rect2(6700, -1100, 1400, 1500),     # terrace with the gate
 		Rect2(7680, -2400, 80, 1000),       # wall above the gate
-		Rect2(9200, -960, 800, 1360),       # far side of the chasm
+		Rect2(9200, -960, 220, 1360),       # far side of the chasm
+		Rect2(9660, -960, 340, 1360),       # behind the crumbling slabs: the gate of the ruin
 		Rect2(10000, -2400, 100, 2800),     # right end of the world
 	]
 	ropes = [[Vector2(4560, -1110), 440.0], [Vector2(5400, -1530), 900.0]]
 	anchors = [Vector2(6400, -1460), Vector2(8360, -1460), Vector2(8780, -1460)]
 	checkpoints = [Vector2(2900, 0), Vector2(4150, -540), Vector2(5020, -540), Vector2(5750, -1100),
-			Vector2(6850, -1100), Vector2(7900, -1100)]
+			Vector2(6850, -1100), Vector2(7900, -1100), Vector2(9290, -960)]
 	spikes = [Rect2(2990, -26, 80, 26)]           # right after the first checkpoint: a miss costs little
+	crumbles = [Rect2(9420, -960, 120, 28), Rect2(9540, -960, 120, 28)]     # last stretch: do not stop on them
 	crates = [Vector2(7420, -1100)]
 	doors = [Rect2(7698, -1400, 44, 300)]
 	plates = [[Vector2(7100, -1100), 0]]         # she crosses it first and sees the gate open and shut
-	goal = Vector2(9700, -960)
+	goal = Vector2(9840, -960)
 	signs = [
 		[Vector2(-150, 0), "A / D  laufen"],
 		[Vector2(1250, -128), "Leertaste  springen"],
@@ -50,4 +52,5 @@ func _init() -> void:
 		[Vector2(5900, -1100), "E  Wurfhaken werfen, dann loslaufen.\nIm Schwung nach vorn  Leertaste"],
 		[Vector2(7250, -1100), "Die Platte öffnet das Tor,\nsolange etwas darauf steht"],
 		[Vector2(7950, -1100), "Zwei Ringe: im Schwung Leertaste,\ndann gleich wieder E"],
+		[Vector2(9540, -960), "Brüchige Platten:  nicht stehen bleiben"],
 	]
