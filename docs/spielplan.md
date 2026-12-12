@@ -226,7 +226,7 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Kontrollpunkte, Ziel, Schilder. Ein neues Level ist eine Datei wie `game/scripts/level_1.gd`.
 - `game/tests/level_1_test.gd` spielt das Level automatisch vom Start bis zum Ziel (rund 46 s, ohne Sturz)
   und prüft Tor, Platte und den Ausstieg aus der Senke. Nach jeder Änderung an Level oder Bewegung laufen lassen.
-- Kiste schieben: Sie stemmt sich mit ganzem Körper dagegen (weit vorgelehnt, beide Hände an der Kiste,
+- Kiste schieben: Sie stemmt sich mit der Schulter dagegen (weit vorgelehnt, Kopf gesenkt und ruhig, Hände an der Kiste,
   hinteres Bein gestreckt, kurze schwere Schritte, Füße rutschen nicht). Die Haltung entsteht im Spiel
   (`_push_pose` in `heroine_view.gd`), kein gekaufter Clip. Vorschau: `docs/preview/heldin_schieben.gif`.
   Offen: Der Übergang vom Laufen ins Stemmen ist noch etwas abrupt.
