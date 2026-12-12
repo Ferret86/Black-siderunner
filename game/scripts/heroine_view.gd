@@ -51,9 +51,10 @@ const PUSH_LIFT := 6.0               # pixels a foot is lifted on its way forwar
 const PUSH_HEAVE := 0.05             # radians her back drives into the crate with every step
 const PUSH_BREATH := 3.4             # breaths of effort, radians per second
 const PULL_LEAN := 0.42              # radians she leans back, away from the crate she pulls
-const PULL_DROP := 16.0              # pixels she goes down into her knees
-const PULL_ARMS := 41.0              # pixels from her shoulders to the crate: arms nearly straight
-const PULL_FEET := [14.0, 50.0]      # where her feet stand, pixels from the crate's face
+const PULL_DROP := 11.0              # pixels she goes down into her knees
+const PULL_KNEE := 12.0               # pixels from a knee joint to the crate, at least
+const PULL_ARMS := 46.0              # pixels from her shoulders to the crate: arms nearly straight
+const PULL_FEET := [24.0, 58.0]      # where her feet stand, pixels from the crate's face
 const PULL_STEP := 34.0              # pixels a planted foot stays put before it is set back
 const PULL_HEAVE := 0.035            # radians the lean gives and takes with every step
 const ANKLE := 8.0                   # pixels from the sole to the ankle joint
@@ -121,6 +122,7 @@ var _push_side := 1.0
 var _push_hands := Vector2.ZERO      # a point on the face of the crate, global pixels
 var _pull_on := false                # hauling a crate after her
 var _pull := 0.0                     # 0..1: how far she is into that stance
+var pull_knee_gap := 0.0             # for tests: pixels from the nearer knee joint to the crate
 var _pull_fix := 0.0                 # pixels the figure is moved so that her arms are just long enough
 var _push_fix := 0.0                 # pixels the figure is moved so that the shoulder lies on the crate
 var push_gaps := Vector2.ZERO        # for tests: pixels from shoulder joint (x) and head middle (y) to the crate
@@ -398,6 +400,28 @@ func _pull_pose() -> void:
 				floor_y - ANKLE - lift * PUSH_LIFT)
 		_shift_foot(leg, (at - _to_screen(_skeleton.get_bone_global_pose(foot).origin)) * w)
 		_set_bone_basis(foot, Basis(into, -PULL_LEAN * _push_side * w) * flat)     # the lean must not tip the soles
+	# no knee may reach into the crate: a knee that comes too close is turned out
+	# towards the viewer, about the line from hip to ankle, so the foot stays put
+	var knees := 1e9
+	for leg in 2:
+		var hip := _skeleton.find_bone(LEG_BONES[leg][0])
+		var knee := _skeleton.find_bone(LEG_BONES[leg][1])
+		var foot := _skeleton.find_bone(LEG_BONES[leg][2])
+		if hip < 0 or knee < 0 or foot < 0:
+			continue
+		var root := _skeleton.get_bone_global_pose(hip).origin
+		var thigh := _skeleton.get_bone_global_pose(knee).origin - root
+		var axis := (_skeleton.get_bone_global_pose(foot).origin - root).normalized()
+		var way := 1.0 if (Basis(axis, 0.2) * thigh).dot(into) > (Basis(axis, -0.2) * thigh).dot(into) else -1.0
+		var turn := 0.0
+		while turn < 1.5 and _gap(root + Basis(axis, way * turn) * thigh) < PULL_KNEE:
+			turn += 0.03
+		if turn > 0.0:
+			var sole := _skeleton.get_bone_global_pose(foot).basis.orthonormalized()
+			_set_bone_basis(hip, Basis(axis, way * turn * w) * _skeleton.get_bone_global_pose(hip).basis.orthonormalized())
+			_set_bone_basis(foot, sole)
+		knees = minf(knees, _gap(_skeleton.get_bone_global_pose(knee).origin))
+	pull_knee_gap = knees
 	# the figure is moved until her arms are just long enough
 	var shoulder := _skeleton.find_bone("LeftArm" if near == 0 else "RightArm")
 	if shoulder >= 0:
