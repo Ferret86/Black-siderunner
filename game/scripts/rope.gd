@@ -14,6 +14,7 @@ const SOLVER_PASSES := 12
 const AIR_DRAG := 1.4              # share of a link's speed lost per second
 const TENSION := 0.12               # how fast a load straightens the rope, per step
 const MAX_BEND := 0.22              # radians a rope can turn over one link
+const TAIL_CALM := 7.0               # per second: how firmly the end below a rider is calmed
 const BREEZE := 26.0               # a faint draught keeps the free rope alive
 const COLOR := Color(0.9, 0.8, 0.55)
 
@@ -113,6 +114,7 @@ func _move_links(delta: float) -> void:
 	var keep := 1.0 - AIR_DRAG * delta
 	var pull := Vector2(BREEZE * sin(_time * 0.9) * sin(_time * 0.37 + 1.3), GRAVITY) * delta * delta
 	var last := _at.size() - 1
+	var carried := Vector2(line.y, -line.x) * (ang_vel * feet * delta)
 	for i in range(1, last + 1):
 		var was := _at[i]
 		if ridden and _along[i] >= rider_at and _along[i] <= feet:
@@ -122,7 +124,12 @@ func _move_links(delta: float) -> void:
 			was = _at[i] - Vector2(line.y, -line.x) * (ang_vel * _along[i] * delta)
 		else:
 			_held[i] = 0
-			_at[i] += (_at[i] - _before[i]) * keep + pull
+			var move := (_at[i] - _before[i]) * keep
+			if ridden and _along[i] > feet:
+				# the short end below her is heavy and limp: it is carried along
+				# by her feet and hangs from them, it does not lash about
+				move = move.lerp(carried, TAIL_CALM * delta)
+			_at[i] += move + pull
 			if ridden and _along[i] < rider_at:
 				# her weight pulls the rope above her straight within a few moments
 				_at[i] = _at[i].lerp(line * _along[i], TENSION)
