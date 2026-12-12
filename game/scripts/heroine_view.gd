@@ -55,6 +55,8 @@ const PUSH_PLANTED := 0.68           # share of a step the foot is on the ground
 const PUSH_LIFT := 9.0               # pixels a foot is lifted on its way forward
 const PUSH_TWIST := 0.26             # radians each of three back joints turns the leading shoulder forward
 const PUSH_SHOULDER := 7.0           # pixels from the shoulder joint to the crate it presses on
+const PUSH_HEAD := 16.0              # pixels from the middle of her head to the crate, at least
+const PUSH_PALM := 3.0               # pixels from the middle of the palm to the crate it lies on
 const ANKLE := 8.0                   # pixels from the sole to the ankle joint
 const LEG_BONES := [["LeftUpLeg", "LeftLeg", "LeftFoot"], ["RightUpLeg", "RightLeg", "RightFoot"]]
 const HAND_REACH := 0.06             # metres from the wrist to the palm
@@ -309,14 +311,14 @@ func _push_pose() -> void:
 		if b >= 0:
 			_skeleton.set_bone_pose_rotation(b, _skeleton.get_bone_pose_rotation(b).slerp(
 					_skeleton.get_bone_rest(b).basis.get_rotation_quaternion(), w))
-	_bend("Spine01", -0.2 * w)
-	_bend("Spine02", -0.2 * w)
+	_bend("Spine01", -0.05 * w)
+	_bend("Spine02", -0.05 * w)
 	# the chest turns to the viewer, which brings the far shoulder to the front
 	for n in ["Spine", "Spine01", "Spine02"]:
 		_turn_bone(n, Vector3.UP, -PUSH_TWIST * _push_side * w)
 	# her face stays turned to the viewer, the head held up against the lean
-	_bend("neck", 0.28 * w)
-	_bend("Head", 0.42 * w)
+	_bend("neck", -0.6 * w)
+	_bend("Head", -0.4 * w)
 	var head := _skeleton.find_bone("Head")
 	if head >= 0:
 		var to_skel := (_skeleton.global_transform.basis.inverse()).orthonormalized()
@@ -345,16 +347,31 @@ func _push_pose() -> void:
 		_step_to(leg, at, 0.09 if leg == near else -0.09, minf(w * 3.0, 1.0))   # the feet are down first
 		# the lean must not tip the soles: flat when set down, toes down when pushing off
 		_set_bone_basis(foot, Basis(Vector3.RIGHT, -PUSH_LEAN * (1.0 - 0.8 * smoothstep(0.35, 1.0, back)) * w) * flat)
-	# move the whole figure until that shoulder lies on the crate
+	# move the whole figure until that shoulder lies on the crate; the head never gets into it
 	var lead := _skeleton.find_bone(ARM_BONES[1 - near][0])
-	if lead >= 0:
-		var joint := _skeleton.global_transform * _skeleton.get_bone_global_pose(lead).origin
-		var at2 := global_transform * (_sprite.position
-				+ Vector2(joint.x, -(joint.y - MODEL_HEIGHT * 0.5)) * PIXEL_HEIGHT / MODEL_HEIGHT)
-		_push_fix += (_push_hands.x - _push_side * PUSH_SHOULDER - at2.x) * 0.5
-	# the leading arm is folded against the crate, the other hand presses beside it
-	_reach(1 - near, _push_hands + Vector2(0.0, 16.0), -0.1, Vector3(0.3 if near == 1 else -0.3, -0.7, -1.0), w)
-	_reach(near, _push_hands + Vector2(0.0, 4.0), 0.1, Vector3(-0.4 if near == 1 else 0.4, -0.8, -0.8), w)
+	if lead >= 0 and head >= 0:
+		var crown := _skeleton.get_bone_global_pose(head)
+		var gap := (_push_hands.x - _to_screen(_skeleton.get_bone_global_pose(lead).origin).x) * _push_side - PUSH_SHOULDER
+		gap = minf(gap, (_push_hands.x - _to_screen(crown.origin + crown.basis.orthonormalized().y * 10.0).x) * _push_side - PUSH_HEAD)
+		_push_fix += gap * _push_side * 0.5
+	# both palms lie flat on the crate, fingers up, below the shoulder
+	var up2 := Vector2.UP.rotated(-global_rotation)
+	var up := (_skeleton.global_transform.basis.inverse() * Vector3(up2.x, -up2.y, 0.0)).normalized()
+	var palm_at := _push_hands - Vector2(_push_side * PUSH_PALM, 0.0)
+	for turn in 2:
+		_reach(1 - near, palm_at + Vector2(0.0, 18.0), -0.1, Vector3(0.3 if near == 1 else -0.3, -0.7, -1.0), w)
+		_reach(near, palm_at + Vector2(0.0, 6.0), 0.1, Vector3(-0.4 if near == 1 else 0.4, -0.8, -0.8), w)
+		for arm in 2:
+			var hand := _skeleton.find_bone(ARM_BONES[arm][2])
+			if hand >= 0:
+				var along := _skeleton.get_bone_global_pose(hand).basis.orthonormalized().y
+				_aim(hand, along, along.slerp(up, w))
+
+
+## Where a point of the skeleton (its own space, cm) is on the screen, in global pixels.
+func _to_screen(point: Vector3) -> Vector2:
+	var at := _skeleton.global_transform * point
+	return global_transform * (_sprite.position + Vector2(at.x, -(at.y - MODEL_HEIGHT * 0.5)) * PIXEL_HEIGHT / MODEL_HEIGHT)
 
 
 ## Moves one leg (0 left, 1 right) so that the ankle lies on a point given in
