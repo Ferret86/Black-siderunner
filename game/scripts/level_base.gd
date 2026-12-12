@@ -125,6 +125,9 @@ func _physics_process(delta: float) -> void:
 		_restart()
 	elif Input.is_action_just_pressed("restart"):
 		_restart()
+	for crate: Crate in get_tree().get_nodes_in_group("crate"):
+		if crate.global_position.y > kill_y:
+			crate.reset()              # lost in the depths: it is back where it stood
 	_work_doors(delta)
 	for i in checkpoints.size():
 		if i > reached and _near(at, checkpoints[i]):

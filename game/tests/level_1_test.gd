@@ -49,7 +49,7 @@ func _tap(action: String) -> void:
 
 
 ## Walking into the spikes costs a fall and puts her back at the checkpoint;
-## the crate cannot be shoved off the terrace into the dip.
+## the crate can be shoved off the terrace and comes back when it is lost.
 func _spikes_and_edges() -> void:
 	var falls: int = level.falls
 	level.reached = 0
@@ -70,8 +70,12 @@ func _spikes_and_edges() -> void:
 	for i in 400:
 		await physics_frame
 	Input.action_release("move_left")
-	_check(crate.global_position.y < -1100.0 and crate.global_position.x >= 6700.0 + Crate.SIZE * 0.5 - 1.0,
-			"the crate stops at the edge of the terrace (at %s)" % crate.global_position.round())
+	_check(absf(crate.global_position.y - (-830.0 - Crate.SIZE * 0.5)) < 2.0 and crate.global_position.x < 6700.0,
+			"the crate can be shoved over the edge and lands in the dip (at %s)" % crate.global_position.round())
+	crate.global_position = Vector2(8600, 0)             # over the chasm
+	for i in 120:
+		await physics_frame
+	_check(crate.global_position.distance_to(crate.start) < 2.0, "a crate lost in the chasm is back in its place")
 	crate.reset()
 
 

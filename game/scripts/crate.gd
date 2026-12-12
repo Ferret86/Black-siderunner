@@ -1,7 +1,7 @@
 class_name Crate
 extends CharacterBody2D
 ## A heavy crate. The heroine pushes it by walking against it; it gets going
-## slowly, stays on solid ground unless may_fall is set, and she can stand on it.
+## slowly, can be shoved over an edge and falls, and she can stand on it.
 
 const SIZE := 96.0
 const PUSH_SPEED := 70.0           # top speed
@@ -10,7 +10,7 @@ const GRAVITY := 2400.0
 const COLOR := Color(0.55, 0.42, 0.28)
 
 var start := Vector2.ZERO          # where the level put it; it comes back here on a restart
-var may_fall := false              # may be pushed over an edge
+var may_fall := true               # false: it stops at an edge instead of going over
 var speed := 0.0                   # how fast it is being shoved right now
 var _fall := 0.0
 var _pushed := false
@@ -34,9 +34,11 @@ func reset() -> void:
 
 ## Shoves the crate sideways (side -1 or 1). False if something is in the way.
 func push(side: float, delta: float) -> bool:
+	if not test_move(global_transform, Vector2(0.0, 4.0)):
+		return false                   # in the air there is nothing to shove against
 	speed = minf(speed + PUSH_START * delta, PUSH_SPEED)
 	var step := Vector2(side * speed * delta, 0.0)
-	# it stays on solid ground: no push once its leading edge has reached a drop
+	# a crate that must stay up: no push once its leading edge has reached a drop
 	var ahead := global_transform.translated(step + Vector2(side * SIZE, 0.0))
 	if test_move(global_transform, step) or not (may_fall or test_move(ahead, Vector2(0.0, 6.0))):
 		speed = 0.0

@@ -233,8 +233,9 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Füße werden in kleinen Schritten nachgezogen. Vorschau: `docs/preview/heldin_schieben.gif`.
   Die Pose ist ein einzelnes Standbild; die Anstrengung (Rücken stemmt mit jedem Schritt, Schultern wiegen,
   Kopf nickt, schweres Atmen) wird im Spiel dazugerechnet. Kisten bewegen sich mit 70 px/s.
-  Die Kiste kommt langsam in Gang und bleibt auf festem Boden (kein Schieben über eine Kante, außer
-  `may_fall` ist gesetzt). Übergänge in die Pose und heraus dauern rund 0,3 s.
+  Die Kiste kommt langsam in Gang. Sie lässt sich über Kanten schieben und fällt dann (für spätere
+  Rätsel); `may_fall = false` hält eine einzelne Kiste oben. Fällt sie in die Tiefe, steht sie wieder an
+  ihrem Platz. In 1-1 kann sie in der Senke landen – dann hilft R. Übergänge in die Pose und heraus dauern rund 0,3 s.
   Offen: kein echter Schiebe-Clip.
 - Stacheln (erste Falle aus Gebiet 1): Liste `spikes` in `level_base.gd`; Berühren kostet einen Sturz und
   setzt zum Kontrollpunkt zurück. Noch ohne Treffer-Reaktion der Heldin. Vorschau: `docs/preview/level_1_stacheln.gif`.
