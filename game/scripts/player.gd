@@ -109,6 +109,7 @@ var _rope_block := 0.0
 var _shape := RectangleShape2D.new()
 var _collider := CollisionShape2D.new()
 var _view: HeroineView
+var _line: GrappleLine
 
 
 func _ready() -> void:
@@ -120,6 +121,8 @@ func _ready() -> void:
 	_view = HeroineView.new()
 	add_child(_view)
 	_view.set_feet_offset(SIZE.y * 0.5)
+	_line = GrappleLine.new()
+	add_child(_line)
 
 	var cam := Camera2D.new()
 	cam.position = Vector2(0, -120)
@@ -167,14 +170,20 @@ func _physics_process(delta: float) -> void:
 		State.SWING: _swing(delta, dir)
 		State.ROPE: _on_rope(delta, dir)
 	_show_ledge()
-	# with the rope hooked but still standing on a platform she just walks
-	var on_rope := state == State.SWING and is_instance_valid(_anchor) and not is_on_floor()
+	# with the rope hooked but still standing on a platform she walks on and
+	# holds the rope in one hand
+	var hooked := state == State.SWING and is_instance_valid(_anchor)
+	var on_rope := hooked and not is_on_floor()
 	if state == State.ROPE and is_instance_valid(_rope):
 		_view.set_rope_climb(_rope.angle, _rope_phase, _rope_rate)
 	else:
-		_view.set_rope(on_rope, _anchor.global_position if on_rope else Vector2.ZERO, velocity, facing)
+		_view.set_rope(on_rope, _anchor.global_position if hooked else Vector2.ZERO, velocity, facing, hooked)
 	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
+	if hooked:
+		_line.hold(_anchor.global_position, _view.rope_grip(), _rope_len + HeroineView.HOOK_HANDS.y)
+	else:
+		_line.let_go()
 	queue_redraw()
 
 
@@ -629,5 +638,3 @@ func _draw() -> void:
 	}
 	var rect := Rect2(_collider.position - _shape.size * 0.5, _shape.size)
 	draw_rect(rect, Color(colors[state], 0.35), false, 2.0)      # collision box, state colour
-	if state == State.SWING and is_instance_valid(_anchor):
-		draw_line(HeroineView.ROPE_HANDS, to_local(_anchor.global_position), Color(0.9, 0.8, 0.55), 4.0)

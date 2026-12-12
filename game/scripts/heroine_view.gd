@@ -24,6 +24,7 @@ const DIP_MAX := 9.0
 const RUN_LEAN_MAX := 0.22
 const HANG_SHIFT := 14.0             # pixels the hanging figure moves up to the wall
 const ROPE_HANDS := Vector2(0.0, -50.0)   # where the hands hold the rope, relative to the body centre
+const HOOK_HANDS := Vector2(0.0, -92.0)   # where she holds the grappling rope: above her head
 const LEAN_SHARE := 0.7               # how much of the rope's slant the body takes on
 const LEAN_SPRING := 90.0
 const LEAN_DAMP := 11.0
@@ -31,6 +32,13 @@ const BODY_FOLLOW := 7.0
 const LEGS_BY_SIDE := -0.9            # legs lead when she is in front of the hook
 const LEGS_BY_SPEED := 0.0006
 const LEAN_MAX := 0.7                 # radians
+enum { GRIP_NONE, GRIP_ONE, GRIP_BOTH }
+const ARM_BONES := [["LeftArm", "LeftForeArm", "LeftHand"], ["RightArm", "RightForeArm", "RightHand"]]
+const PALM := 7.0                    # cm from the wrist to the middle of the palm
+const HAND_GAP := 11.0               # pixels between her two hands on the grappling rope
+const ONE_HAND_REACH := 40.0         # pixels from shoulder to hand when she holds the rope standing
+const GRIP_TIME := 0.14              # seconds the arms take to get to the rope
+const HANG_GIVE := 8.0               # pixels her arms give on the grappling rope
 const HAND_REACH := 0.06             # metres from the wrist to the palm
 const LEDGE_FOLLOW := 18.0
 const OUTLINE_ENABLED := false       # dark contour line around the figure
@@ -60,6 +68,14 @@ var _run_lean := 0.0                 # lean from speeding up or braking on the g
 var _last_vx := 0.0
 var _lean_speed := 0.0
 var _swinging := false
+var _grip_mode := GRIP_NONE          # how she holds the grappling rope right now
+var _grip_hands := GRIP_NONE         # the hold her arms are in (lasts while it fades out)
+var _grip_weight := 0.0              # 0..1: how far the arms have taken that hold
+var _grip := Vector2.ZERO            # where the leading hand holds the rope, global pixels
+var _rope_to := Vector2.ZERO
+var _load := 1.0                     # what the rope carries, in body weights
+var _hang := 0.0                     # pixels she hangs lower (+) or pulls herself up (-)
+var _hang_speed := 0.0
 var _on_rope := false                # holding a hanging rope with hands and feet
 var _rope_phase := 0.0
 var _rope_rate := 0.0
@@ -141,18 +157,34 @@ func set_motion(velocity: Vector2, on_floor: bool, delta: float) -> void:
 			_anim.seek(fposmod(_rope_phase * length - _anim.speed_scale * delta, length), true)
 
 
-## rope_to: where the rope leads from the hands (global pixels) while swinging.
+## rope_to: the anchor of the grappling hook (global pixels).
 ## velocity: how the body moves, in pixels per second.
-func set_rope(swinging: bool, rope_to := Vector2.ZERO, velocity := Vector2.ZERO, facing := 1) -> void:
+## hooked: the hook is in the anchor; without swinging she stands on a platform
+## and holds the rope in one hand.
+func set_rope(swinging: bool, rope_to := Vector2.ZERO, velocity := Vector2.ZERO, facing := 1, hooked := false) -> void:
 	_swinging = swinging
 	_on_rope = false
 	_rope_angle = 0.0
 	_swing_speed = 0.0
+	_load = 1.0
+	_grip_mode = (GRIP_BOTH if swinging else GRIP_ONE) if hooked else GRIP_NONE
+	_rope_to = rope_to
 	if swinging:
-		var hands := (get_parent() as Node2D).global_position + ROPE_HANDS
+		var hands := (get_parent() as Node2D).global_position + HOOK_HANDS
+		var rope := hands - rope_to
 		_rope_angle = wrapf((rope_to - hands).angle() + PI * 0.5, -PI, PI)
 		_swing_speed = velocity.x * facing
 		_swing_side = _rope_angle * facing        # > 0: she hangs behind the hook, < 0: in front of it
+		# what the rope has to carry, in body weights: her weight along the
+		# rope plus what swings her round
+		var along := rope.normalized()
+		var round_speed := velocity.dot(along.orthogonal())
+		_load = maxf(along.y, 0.0) + round_speed * round_speed / maxf(rope.length(), 1.0) / 2400.0
+
+
+## Where her leading hand holds the grappling rope, in global pixels.
+func rope_grip() -> Vector2:
+	return _grip
 
 
 ## She holds a hanging rope with hands and feet and stays exactly in line with it.
@@ -188,10 +220,17 @@ func _follow_rope(delta: float) -> void:
 	_tuck = lerpf(_tuck, clampf(_swing_side, 0.0, 1.0) if _swinging else 0.0, follow)
 
 
-## Runs after the clip has posed the skeleton: adds the swing of legs and back.
+## Runs after the clip has posed the skeleton: adds the swing of legs and back
+## and puts her hands on the grappling rope.
 func _after_pose() -> void:
-	if _skeleton == null or (absf(_legs) < 0.005 and _tuck < 0.005):
+	if _skeleton == null:
 		return
+	if absf(_legs) >= 0.005 or _tuck >= 0.005:
+		_swing_body()
+	_hold_rope()                              # last: nothing may move the hands off the rope again
+
+
+func _swing_body() -> void:
 	# forward swing: one knee comes up, the other leg reaches ahead;
 	# back swing: both legs trail with the knees bent
 	var front := clampf(_legs, 0.0, 1.0)
@@ -202,6 +241,69 @@ func _after_pose() -> void:
 	_bend("RightUpLeg", -_legs * 0.55 + _tuck * 0.2)
 	_bend("LeftLeg", _tuck * 1.4 + front * 1.5)
 	_bend("RightLeg", _tuck * 1.0 + front * 0.2)
+
+
+## Hands on the grappling rope: both while she swings, the one nearer to the
+## viewer while she still stands on a platform.
+func _hold_rope() -> void:
+	if _grip_weight < 0.01:
+		return
+	var near := 1 if _target_yaw > 0.0 else 0          # the arm on the viewer's side
+	var down := (_grip - _rope_to).normalized()
+	if _grip_hands == GRIP_BOTH:
+		# one hand above the other; the elbows point down and a little forward
+		_reach(near, _grip, 0.04, Vector3(-0.5 if near == 1 else 0.5, -0.8, 0.5))
+		_reach(1 - near, _grip + down * HAND_GAP, -0.04, Vector3(0.5 if near == 1 else -0.5, -0.8, 0.5))
+	else:
+		_reach(near, _grip, 0.12, Vector3(-0.4 if near == 1 else 0.4, -1.0, -0.2))
+
+
+## Moves one arm (0 left, 1 right) so that the palm lies on a point given in
+## global pixels. depth: metres towards the viewer.
+func _reach(arm: int, to: Vector2, depth: float, pole: Vector3) -> void:
+	var names: Array = ARM_BONES[arm]
+	var a := _skeleton.find_bone(names[0])
+	var m := _skeleton.find_bone(names[1])
+	var e := _skeleton.find_bone(names[2])
+	if a < 0 or m < 0 or e < 0:
+		return
+	var local := global_transform.affine_inverse() * to - _sprite.position
+	var k := PIXEL_HEIGHT / MODEL_HEIGHT
+	var world := Vector3(local.x / k, MODEL_HEIGHT * 0.5 - local.y / k, depth)
+	var goal := _skeleton.global_transform.affine_inverse() * world
+	var hand := _skeleton.get_bone_global_pose(e)
+	var palm := hand.origin + hand.basis.orthonormalized().y * PALM
+	goal = palm.lerp(goal, _grip_weight)
+	var pole_dir := (_skeleton.global_transform.basis.inverse() * (_pivot.global_transform.basis * pole)).normalized()
+	var wrist := goal - (palm - hand.origin)
+	for pass_nr in 6:
+		var root := _skeleton.get_bone_global_pose(a).origin
+		var elbow := _skeleton.get_bone_global_pose(m).origin
+		var l1 := (elbow - root).length()
+		var l2 := (_skeleton.get_bone_global_pose(e).origin - elbow).length()
+		var span := wrist - root
+		var d := clampf(span.length(), absf(l1 - l2) + 0.5, (l1 + l2) * 0.985)
+		var dir := span.normalized()
+		var along := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+		var height := sqrt(maxf(l1 * l1 - along * along, 0.0))
+		var side := pole_dir - dir * pole_dir.dot(dir)
+		side = side.normalized() if side.length() > 0.001 else dir.cross(Vector3.RIGHT).normalized()
+		var joint := root + dir * along + side * height
+		_aim(a, elbow - root, joint - root)
+		_aim(m, _skeleton.get_bone_global_pose(e).origin - _skeleton.get_bone_global_pose(m).origin,
+				root + dir * d - joint)
+		hand = _skeleton.get_bone_global_pose(e)
+		wrist += goal - (hand.origin + hand.basis.orthonormalized().y * PALM)
+
+
+## Turns a bone so that the direction it points in becomes another one.
+func _aim(bone: int, from: Vector3, to: Vector3) -> void:
+	if from.length() < 0.001 or to.length() < 0.001:
+		return
+	var turn := Quaternion(from.normalized(), to.normalized())
+	var g := _skeleton.get_bone_global_pose(bone).basis.orthonormalized()
+	var pb := _skeleton.get_bone_global_pose(_skeleton.get_bone_parent(bone)).basis.orthonormalized()
+	_skeleton.set_bone_pose_rotation(bone, (pb.inverse() * (Basis(turn) * g)).get_rotation_quaternion())
 
 
 ## Turns a bone about the body's side axis; positive leans back / bends the knee.
@@ -241,7 +343,7 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	_follow_rope(delta)
 	rotation = _lean
 	# on the rope she turns about her hands, on the ground about her feet
-	_lean_pivot = _lean_pivot.lerp(ROPE_HANDS if _swinging else Vector2(0.0, _base_y + PIXEL_HEIGHT * 0.5),
+	_lean_pivot = _lean_pivot.lerp(HOOK_HANDS if _swinging else Vector2(0.0, _base_y + PIXEL_HEIGHT * 0.5),
 			clampf(LEAN_SPRING * 0.1 * delta, 0.0, 1.0))
 	if _on_rope:
 		# the hanging rope runs through the body's centre: turn about it, with nothing added
@@ -252,8 +354,38 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	# the knees give a little when she pushes off, brakes or plants a foot to turn
 	_dip_speed += (-_dip * DIP_SPRING - _dip_speed * DIP_DAMP) * delta
 	_dip = clampf(_dip + _dip_speed * delta, -2.0, DIP_MAX)
-	position = _lean_pivot + (Vector2(0.0, _base_y + _dip) + _offset - _lean_pivot).rotated(_lean)
+	# on the grappling rope her arms give under load: at the bottom of the
+	# swing she hangs stretched out, at the top she pulls herself up a little
+	var hang := remap(clampf(_load, 0.2, 2.6), 0.2, 2.6, -HANG_GIVE, HANG_GIVE * 0.4) if _swinging and not _on_rope else 0.0
+	_hang_speed += ((hang - _hang) * 140.0 - _hang_speed * 15.0) * delta
+	_hang += _hang_speed * delta
+	position = _lean_pivot + (Vector2(0.0, _base_y + _dip + _hang) + _offset - _lean_pivot).rotated(_lean)
+	_place_grip(delta)
 	_recenter()
+
+
+## Decides where the hand holds the grappling rope and how firmly.
+func _place_grip(delta: float) -> void:
+	var body := (get_parent() as Node2D).global_position
+	if _grip_mode == GRIP_BOTH:
+		_grip = body + HOOK_HANDS
+	elif _grip_mode == GRIP_ONE and _skeleton:
+		# held up towards the hook, an easy arm's length from the shoulder
+		var near := 1 if _target_yaw > 0.0 else 0
+		var joint := _skeleton.global_transform * _skeleton.get_bone_global_pose(_skeleton.find_bone(ARM_BONES[near][0])).origin
+		var k := PIXEL_HEIGHT / MODEL_HEIGHT
+		var shoulder := global_transform * (_sprite.position + Vector2(joint.x, -(joint.y - MODEL_HEIGHT * 0.5)) * k)
+		var want := shoulder + (_rope_to - shoulder).normalized() * ONE_HAND_REACH
+		_grip = want if _grip_hands != GRIP_ONE else _grip.lerp(want, clampf(18.0 * delta, 0.0, 1.0))
+	if _grip_mode != GRIP_NONE:
+		if _grip_hands != _grip_mode and _grip_hands != GRIP_NONE:
+			_grip_weight *= 0.5                     # changing hands: ease in again
+		_grip_hands = _grip_mode
+		_grip_weight = minf(_grip_weight + delta / GRIP_TIME, 1.0)
+	else:
+		_grip_weight = maxf(_grip_weight - delta / GRIP_TIME, 0.0)
+		if _grip_weight <= 0.0:
+			_grip_hands = GRIP_NONE
 
 
 ## The climb moves the body far away from the model origin. Keep it inside the

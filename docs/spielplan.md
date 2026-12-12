@@ -142,7 +142,7 @@ wird im Spiel mit Toon-Shader in ein 2D-Bild gerendert (`game/scripts/heroine_vi
 | Anlaufen, Abbremsen, Umdrehen | zur Laufzeit aus Tempo und Beschleunigung | im Spiel |
 | Hochziehen an der Kante | von Hand gebaut (`game/tools/make_climb.gd`) | im Spiel, abgenommen |
 | Stufe hochstemmen (bis 80 px) | von Hand gebaut (`game/tools/make_climb.gd`) | im Spiel, abgenommen |
-| Schwingen am Wurfhaken | Clip plus Körperdynamik zur Laufzeit | im Spiel; Arme starr, Seil ohne Durchhang |
+| Schwingen am Wurfhaken | Clip plus Körperdynamik zur Laufzeit; Hände werden zur Laufzeit ans Seil gesetzt, Hakenseil in `game/scripts/grapple_line.gd` | im Spiel, Abnahme offen; Hände greifen nicht sichtbar zu (Modell hat keine Fingergelenke) |
 | Hängendes Seil: greifen, klettern, Schwung holen | von Hand gebaut (`game/tools/make_climb.gd`), Seil als Gliederkette in `game/scripts/rope.gd` | im Spiel, vorerst so belassen; frei ausschwingendes Seil evtl. noch beruhigen |
 
 Regeln für neue Bewegungen:

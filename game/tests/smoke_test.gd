@@ -239,13 +239,22 @@ func _test_swing() -> void:
 	Input.action_press("move_right")
 	var max_x := player.global_position.x
 	var rope_ok := true
+	var slack := 0.0                 # how deep the rope bows while she still has rope to spare
+	var bow_under_load := 0.0        # ... and while it carries her through the bottom of the swing
 	for i in 150:
 		await physics_frame
 		max_x = maxf(max_x, player.global_position.x)
+		if player.state == Player.State.SWING and player._line.mode == GrappleLine.HELD:
+			if player.is_on_floor():
+				slack = maxf(slack, player._line.sag())
+			elif player._view._load > 1.5:
+				bow_under_load = maxf(bow_under_load, player._line.sag())
 		if player.state == Player.State.SWING and player._anchor:
 			var dist := player.global_position.distance_to(player._anchor.global_position)
 			rope_ok = rope_ok and dist <= player._rope_len + 2.0
 	_check(rope_ok, "rope length is respected while swinging")
+	_check(slack > 15.0 and bow_under_load < 3.0,
+			"grappling rope hangs slack with rope to spare and is straight under load (bows %.0f px, then %.1f px)" % [slack, bow_under_load])
 	_check(max_x > 3250.0, "swings out over the chasm (max x=%.0f)" % max_x)
 	await _tap("jump")
 	_check(player.state == Player.State.AIR, "jump releases the rope")
