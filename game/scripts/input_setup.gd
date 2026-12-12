@@ -12,6 +12,7 @@ func _enter_tree() -> void:
 	_action("move_down", [KEY_S, KEY_DOWN], [JOY_BUTTON_DPAD_DOWN], JOY_AXIS_LEFT_Y, 1.0)
 	_action("jump", [KEY_SPACE], [JOY_BUTTON_A])
 	_action("grapple", [KEY_E, KEY_SHIFT], [JOY_BUTTON_X, JOY_BUTTON_RIGHT_SHOULDER])
+	_action("grab", [KEY_F, KEY_CTRL], [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER])
 	_action("restart", [KEY_R], [JOY_BUTTON_BACK])
 	_action("switch_level", [KEY_F1], [])
 

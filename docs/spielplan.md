@@ -237,6 +237,10 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Rätsel); `may_fall = false` hält eine einzelne Kiste oben. Fällt sie in die Tiefe, steht sie wieder an
   ihrem Platz. In 1-1 kann sie in der Senke landen – dann hilft R. Übergänge in die Pose und heraus dauern rund 0,3 s.
   Offen: kein echter Schiebe-Clip.
+- Kiste ziehen: F (Gamepad B) halten, wenn sie direkt vor der Kiste steht; sie bleibt der Kiste zugewandt,
+  Weglaufen zieht die Kiste mit, Hinlaufen schiebt wie gehabt. Haltung vorläufig von Hand gebaut
+  (`_pull_pose` in `heroine_view.gd`: zurückgelehnt, Knie gebeugt, Hände an der Oberkante); eine Pose vom
+  Autor fehlt noch. Vorschau: `docs/preview/heldin_ziehen.gif`.
 - Stacheln (erste Falle aus Gebiet 1): Liste `spikes` in `level_base.gd`; Berühren kostet einen Sturz und
   setzt zum Kontrollpunkt zurück. Noch ohne Treffer-Reaktion der Heldin. Vorschau: `docs/preview/level_1_stacheln.gif`.
   Die Übersicht `level_1_uebersicht.png` zeigt die Stacheln noch nicht.

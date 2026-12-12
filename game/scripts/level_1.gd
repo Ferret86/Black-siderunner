@@ -10,7 +10,7 @@ func _init() -> void:
 	spawn = Vector2(-300, -67)
 	kill_y = 520.0
 	help = "Laufen A/D   Springen Leertaste   Kante: dagegen springen, dann W   Seil: W/S klettern, A/D Schwung\n" \
-			+ "Wurfhaken E (W/S kürzen/verlängern, Leertaste loslassen)   R = zum Kontrollpunkt   F1 = Testbahn"
+			+ "Wurfhaken E (W/S kürzen/verlängern, Leertaste loslassen)   Kiste: F halten und weglaufen zieht   R = zum Kontrollpunkt   F1 = Testbahn"
 	blocks = [
 		Rect2(-700, -1700, 100, 2100),      # left end of the world
 		Rect2(-600, 0, 2100, 400),          # clearing

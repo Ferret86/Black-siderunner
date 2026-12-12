@@ -48,6 +48,24 @@ func push(side: float, delta: float) -> bool:
 	return true
 
 
+## She pulls: the crate gets going. Returns the speed she may walk away at;
+## follow() then takes it after her.
+func haul(delta: float) -> float:
+	if not test_move(global_transform, Vector2(0.0, 4.0)):
+		return 0.0
+	speed = minf(speed + PUSH_START * delta, PUSH_SPEED)
+	_pushed = true
+	return speed
+
+
+## Moves the crate after the one who pulls it, by the way she really went.
+func follow(by: float, puller: PhysicsBody2D) -> void:
+	add_collision_exception_with(puller)
+	if not test_move(global_transform, Vector2(by, 0.0)):
+		global_position.x += by
+	remove_collision_exception_with(puller)
+
+
 func _physics_process(delta: float) -> void:
 	if not _pushed:
 		speed = 0.0

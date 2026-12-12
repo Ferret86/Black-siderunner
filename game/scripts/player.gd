@@ -95,6 +95,7 @@ var _step_from := Vector2.ZERO
 var _step_rise := 0.0
 var _step_speed := 0.0
 var _anchor: Node2D
+var _held: Crate                     # the crate she has hold of (grab key)
 var _thrown_at: Node2D             # the anchor the hook is flying to
 var _rope_len := 0.0
 var _swing_airborne := false
@@ -143,6 +144,7 @@ func respawn(at: Vector2) -> void:
 	velocity = Vector2.ZERO
 	_anchor = null
 	_thrown_at = null
+	_held = null
 	_last_anchor = null
 	_leave_rope()
 	_wall_coyote = 0.0
@@ -182,6 +184,13 @@ func _physics_process(delta: float) -> void:
 		_view.set_rope_climb(_rope.angle, _rope_phase, _rope_rate)
 	else:
 		_view.set_rope(on_rope, hook_at.global_position if hook_at else Vector2.ZERO, velocity, facing, hook_at != null)
+	var pulled: Crate = _held if state == State.GROUND and is_on_floor() and _held != _crate_ahead() else null
+	if pulled:
+		var grip := pulled.global_position + Vector2(-facing * Crate.SIZE * 0.5, 0.0)
+		grip.y = pulled.global_position.y - Crate.SIZE * 0.5 + 6.0       # she grips its upper edge
+		_view.set_pull(true, grip, facing)
+	else:
+		_view.set_pull(false)
 	var crate := _crate_ahead()
 	if crate:
 		var at := crate.global_position + Vector2(-facing * Crate.SIZE * 0.5, 0.0)
@@ -200,11 +209,24 @@ func _physics_process(delta: float) -> void:
 
 # ---------------------------------------------------------------- states
 func _ground(delta: float, dir: float) -> void:
-	if dir != 0.0:
+	# holding a crate (grab key) she keeps facing it: walking away pulls it along
+	_held = _crate_in_front() if Input.is_action_pressed("grab") and is_on_floor() else null
+	if dir != 0.0 and _held == null:
 		facing = int(dir)
 	var rate := ACCEL if dir != 0.0 else DECEL
 	velocity.x = move_toward(velocity.x, dir * MAX_SPEED, rate * delta)
 	velocity.y += GRAVITY * delta
+	if _held and dir * facing <= 0.0:
+		var before := global_position.x
+		velocity.x = dir * _held.haul(delta) if dir != 0.0 else 0.0
+		if _buffer > 0.0:
+			_jump()
+		move_and_slide()
+		_held.follow(global_position.x - before, self)
+		if not is_on_floor():
+			state = State.AIR
+			_coyote = COYOTE_TIME
+		return
 
 	if _buffer > 0.0:
 		_jump()
@@ -233,10 +255,15 @@ func _ground(delta: float, dir: float) -> void:
 func _crate_ahead() -> Crate:
 	if state != State.GROUND or not is_on_floor() or Input.get_axis("move_left", "move_right") * facing <= 0.0:
 		return null
+	return _crate_in_front()
+
+
+## The crate right in front of her on the same floor.
+func _crate_in_front() -> Crate:
 	for node in get_tree().get_nodes_in_group("crate"):
 		var crate := node as Crate
 		var off := crate.global_position - global_position
-		if off.x * facing > 0.0 and absf(off.x) < (SIZE.x + Crate.SIZE) * 0.5 + 6.0 \
+		if off.x * facing > 0.0 and absf(off.x) < (SIZE.x + Crate.SIZE) * 0.5 + 8.0 \
 				and absf(off.y) < (SIZE.y + Crate.SIZE) * 0.5 - 8.0:
 			return crate
 	return null

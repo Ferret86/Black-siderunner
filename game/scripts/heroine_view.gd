@@ -50,6 +50,13 @@ const PUSH_PLANTED := 0.74           # share of a step the foot is on the ground
 const PUSH_LIFT := 6.0               # pixels a foot is lifted on its way forward
 const PUSH_HEAVE := 0.05             # radians her back drives into the crate with every step
 const PUSH_BREATH := 3.4             # breaths of effort, radians per second
+const PULL_LEAN := 0.42              # radians she leans back, away from the crate she pulls
+const PULL_DROP := 16.0              # pixels she goes down into her knees
+const PULL_ARMS := 41.0              # pixels from her shoulders to the crate: arms nearly straight
+const PULL_FEET := [14.0, 50.0]      # where her feet stand, pixels from the crate's face
+const PULL_STEP := 34.0              # pixels a planted foot stays put before it is set back
+const PULL_HEAVE := 0.035            # radians the lean gives and takes with every step
+const ANKLE := 8.0                   # pixels from the sole to the ankle joint
 const PUSH_SHOULDER := 7.0           # pixels from the shoulder joint to the crate it presses on
 const PUSH_HEAD := 11.0              # pixels from the middle of her head to the crate, at least
 const PUSH_LIMB := 5.0               # pixels from hands and elbows to the crate, at least
@@ -112,6 +119,9 @@ var _push_on := false                # pushing a crate with her shoulder
 var _push := 0.0                     # 0..1: how far she is into that pose
 var _push_side := 1.0
 var _push_hands := Vector2.ZERO      # a point on the face of the crate, global pixels
+var _pull_on := false                # hauling a crate after her
+var _pull := 0.0                     # 0..1: how far she is into that stance
+var _pull_fix := 0.0                 # pixels the figure is moved so that her arms are just long enough
 var _push_fix := 0.0                 # pixels the figure is moved so that the shoulder lies on the crate
 var push_gaps := Vector2.ZERO        # for tests: pixels from shoulder joint (x) and head middle (y) to the crate
 var _push_time := 0.0                # seconds she has been pushing
@@ -200,6 +210,17 @@ func set_push(on: bool, hands := Vector2.ZERO, side := 1.0) -> void:
 	_push_on = on
 
 
+## Hauling a crate after her. hands: where she grips its face (global pixels);
+## side: 1 if the crate is to her right, else -1.
+func set_pull(on: bool, hands := Vector2.ZERO, side := 1.0) -> void:
+	if on:
+		if (_pull > 0.0 or _push > 0.0) and side == _push_side:
+			_push_walk += absf(hands.x - _push_hands.x) / (PULL_STEP / PUSH_PLANTED)
+		_push_hands = hands
+		_push_side = side
+	_pull_on = on
+
+
 ## How far she is into the lean, eased at both ends.
 func _push_weight() -> float:
 	return smoothstep(0.0, 1.0, _push)
@@ -281,6 +302,8 @@ func _after_pose() -> void:
 	_rest_on_rope()
 	if _push > 0.01:
 		_push_pose()
+	if _pull > 0.01:
+		_pull_pose()
 	_hold_rope()                              # last: nothing may move the hands off the rope again
 	_show_hair()
 
@@ -344,6 +367,47 @@ func _push_pose() -> void:
 		_shift_foot(leg, Vector2(-_push_side * PUSH_STEP * (back - 0.5), -lift * PUSH_LIFT) * w)
 
 
+## Hauling a crate: she faces it, leans back with nearly straight arms, both
+## hands on the crate, knees bent, and sets one foot back after the other.
+## (Made here by hand; there is no pose for it from the game's author yet.)
+func _pull_pose() -> void:
+	var w := smoothstep(0.0, 1.0, _pull)
+	# her eyes stay on the crate
+	for n in ["neck", "Head"]:
+		var b := _skeleton.find_bone(n)
+		if b >= 0:
+			_skeleton.set_bone_pose_rotation(b, _skeleton.get_bone_pose_rotation(b).slerp(
+					_skeleton.get_bone_rest(b).basis.get_rotation_quaternion(), w))
+	var into := _skeleton.global_transform.basis.inverse().orthonormalized() * Vector3.BACK
+	_turn_bone("Head", into, -_push_side * 0.2 * w)          # chin down against the lean
+	var near := 1 if _target_yaw > 0.0 else 0
+	var floor_y := (get_parent() as Node2D).global_position.y + _base_y + PIXEL_HEIGHT * 0.5
+	for leg in 2:
+		var foot := _skeleton.find_bone(LEG_BONES[leg][2])
+		if foot < 0:
+			continue
+		var flat := _skeleton.get_bone_global_pose(foot).basis.orthonormalized()
+		var u := fposmod(_push_walk + 0.5 * leg, 1.0)
+		var back := u / PUSH_PLANTED                      # 0 set down .. 1 the body has moved away over it
+		var lift := 0.0
+		if u > PUSH_PLANTED:
+			var swing := (u - PUSH_PLANTED) / (1.0 - PUSH_PLANTED)
+			back = 1.0 - smoothstep(0.0, 1.0, swing)
+			lift = sin(swing * PI)
+		var at := Vector2(_push_hands.x - _push_side * (PULL_FEET[leg] - PULL_STEP * (back - 0.5)),
+				floor_y - ANKLE - lift * PUSH_LIFT)
+		_shift_foot(leg, (at - _to_screen(_skeleton.get_bone_global_pose(foot).origin)) * w)
+		_set_bone_basis(foot, Basis(into, -PULL_LEAN * _push_side * w) * flat)     # the lean must not tip the soles
+	# the figure is moved until her arms are just long enough
+	var shoulder := _skeleton.find_bone("LeftArm" if near == 0 else "RightArm")
+	if shoulder >= 0:
+		_pull_fix += (_gap(_skeleton.get_bone_global_pose(shoulder).origin) - PULL_ARMS) * _push_side * 0.5
+	var elbows := _pivot.global_transform.basis.orthonormalized().inverse()
+	var grip := _push_hands - Vector2(_push_side * 3.0, 0.0)
+	_reach(near, grip + Vector2(0.0, 5.0), 0.1, elbows * Vector3(0.0, -1.0, 0.3), w)
+	_reach(1 - near, grip + Vector2(0.0, -5.0), -0.1, elbows * Vector3(0.0, -1.0, -0.3), w)
+
+
 ## Pixels from a point of the skeleton to the face of the crate (negative: inside it).
 func _gap(point: Vector3) -> float:
 	return (_push_hands.x - _to_screen(point).x) * _push_side
@@ -365,6 +429,7 @@ func _shift_foot(leg: int, by: Vector2) -> void:
 	if a < 0 or m < 0 or e < 0:
 		return
 	var foot := _skeleton.get_bone_global_pose(e).basis.orthonormalized()
+	by = by.rotated(-global_rotation)                  # the figure itself may be leaning
 	var metres := Vector3(by.x, -by.y, 0.0) * MODEL_HEIGHT / PIXEL_HEIGHT
 	var goal := _skeleton.get_bone_global_pose(e).origin + _skeleton.global_transform.basis.inverse() * metres
 	var hip := _skeleton.get_bone_global_pose(a).origin
@@ -543,7 +608,11 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	_push_time += delta
 	if _push == 0.0:
 		_push_fix = 0.0
-	var lean := _lean
+	_pull = move_toward(_pull, 1.0 if _pull_on else 0.0, delta / PUSH_TIME)
+	if _pull == 0.0:
+		_pull_fix = 0.0
+	var hauling := smoothstep(0.0, 1.0, _pull)
+	var lean := _lean - _push_side * (PULL_LEAN + PULL_HEAVE * sin(_push_walk * TAU * 2.0)) * hauling
 	rotation = lean
 	# on the rope she turns about her hands, on the ground about her feet
 	_lean_pivot = _lean_pivot.lerp(HOOK_HANDS if _swinging else Vector2(0.0, _base_y + PIXEL_HEIGHT * 0.5),
@@ -563,7 +632,8 @@ func _follow_ledge(delta: float, facing: int) -> void:
 	_hang_speed += ((hang - _hang) * 140.0 - _hang_speed * 15.0) * delta
 	_hang += _hang_speed * delta
 	position = _lean_pivot + (Vector2(0.0, _base_y + _dip + _hang) + _offset - _lean_pivot).rotated(lean) \
-			+ Vector2(_push_fix, 1.5 + 1.5 * sin(_push_walk * TAU * 2.0 + 0.6)) * _push_weight()
+			+ Vector2(_push_fix, 1.5 + 1.5 * sin(_push_walk * TAU * 2.0 + 0.6)) * _push_weight() \
+			+ Vector2(_pull_fix, PULL_DROP) * hauling
 	_place_grip(delta)
 	_move_hair(delta)
 	_recenter()
@@ -646,7 +716,7 @@ func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> vo
 	var left := absf(_target_yaw - _yaw)
 	_yaw = move_toward(_yaw, _target_yaw, (TURN_RATE * (0.35 + left / PI)) * delta)
 	_pivot.rotation.y = _yaw
-	_play(("push_r" if _push_side > 0.0 else "push_l") if _push_on else anim, duration)
+	_play(("push_r" if _push_side > 0.0 else "push_l") if _push_on else ("idle" if _pull_on else anim), duration)
 	_follow_ledge(delta, facing)
 
 

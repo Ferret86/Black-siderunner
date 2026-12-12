@@ -72,6 +72,25 @@ func _spikes_and_edges() -> void:
 	Input.action_release("move_left")
 	_check(absf(crate.global_position.y - (-830.0 - Crate.SIZE * 0.5)) < 2.0 and crate.global_position.x < 6700.0,
 			"the crate can be shoved over the edge and lands in the dip (at %s)" % crate.global_position.round())
+	# holding it (grab key) and walking away pulls it along, in both directions
+	for side: float in [1.0, -1.0]:
+		crate.reset()
+		player.respawn(crate.global_position + Vector2(side * 80.0, Crate.SIZE * 0.5 - 67.0))
+		for i in 20:
+			await physics_frame
+		var toward := "move_left" if side > 0.0 else "move_right"
+		var away := "move_right" if side > 0.0 else "move_left"
+		await _tap(toward)
+		Input.action_press("grab")
+		var from := crate.global_position.x
+		Input.action_press(away)
+		for i in 90:
+			await physics_frame
+		Input.action_release(away)
+		Input.action_release("grab")
+		var gap := absf(player.global_position.x - crate.global_position.x) - (Player.SIZE.x + Crate.SIZE) * 0.5
+		_check((crate.global_position.x - from) * side > 60.0 and gap < 9.0,
+				"pulls the crate to the %s (%.0f px, gap %.1f)" % ["right" if side > 0.0 else "left", crate.global_position.x - from, gap])
 	crate.global_position = Vector2(8600, 0)             # over the chasm
 	for i in 120:
 		await physics_frame
