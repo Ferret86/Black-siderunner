@@ -28,6 +28,7 @@ var plates := []                              # [point on the ground, index of t
 var spikes: Array[Rect2] = []                 # x, y (tips), width, height; touching them costs a fall
 var crumbles: Array[Rect2] = []               # slabs that drop away shortly after she steps on them
 var help := ""
+var next_level := ""                          # scene that follows once the goal is reached
 
 var player: Player
 var reached := -1                             # index of the last checkpoint touched
@@ -158,7 +159,10 @@ func _physics_process(delta: float) -> void:
 			queue_redraw()
 	if not finished and goal != Vector2.INF and _near(at, goal):
 		finished = true
-		_banner.text = "Geschafft!\nZeit %s   Stürze %d" % [_clock(), falls]
+		_banner.text = "Geschafft!\nZeit %s   Stürze %d" % [_clock(), falls] + ("\nEnter: weiter" if next_level != "" else "")
+	if finished and next_level != "" and Input.is_action_just_pressed("confirm"):
+		get_tree().change_scene_to_file(next_level)
+		return
 	_hud.text = "%s   Zeit %s   Stürze %d   Kontrollpunkt %d/%d\n%s" % [title, _clock(), falls,
 			reached + 1, checkpoints.size(), help]
 

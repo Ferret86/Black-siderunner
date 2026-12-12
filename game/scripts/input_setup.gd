@@ -1,8 +1,7 @@
 extends Node
 ## Registers the input actions in code so keyboard and gamepad work out of the box.
 
-const FIRST_LEVEL := "res://scenes/level_1.tscn"
-const TEST_COURSE := "res://scenes/test_level.tscn"
+const COURSES := ["res://scenes/level_1.tscn", "res://scenes/level_2.tscn", "res://scenes/test_level.tscn"]
 
 
 func _enter_tree() -> void:
@@ -15,13 +14,14 @@ func _enter_tree() -> void:
 	_action("grab", [KEY_F, KEY_CTRL], [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER])
 	_action("restart", [KEY_R], [JOY_BUTTON_BACK])
 	_action("switch_level", [KEY_F1], [])
+	_action("confirm", [KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_START])
 
 
-## F1 changes between the first level and the test course.
+## F1 goes on to the next course: the levels in order, then the test course.
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("switch_level"):
 		var current := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
-		get_tree().change_scene_to_file(TEST_COURSE if current != TEST_COURSE else FIRST_LEVEL)
+		get_tree().change_scene_to_file(COURSES[(COURSES.find(current) + 1) % COURSES.size()])
 
 
 func _action(action: String, keys: Array, buttons: Array, axis: int = -1, axis_value: float = 0.0) -> void:

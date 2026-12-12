@@ -250,4 +250,12 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Schritt 0,45 s, fällt dann weg und ist nach 2,5 s wieder da (beim Neustart sofort). In 1-1 zwei Platten
   vor dem Ziel, Kontrollpunkt direkt davor. Vorschau: `docs/preview/level_1_bruechige_platten.gif`.
   Die Übersicht `level_1_uebersicht.png` zeigt Stacheln und brüchige Platten noch nicht.
+- Level 1-2 „Der Vorhof“ (`level_2.gd`, `scenes/level_2.tscn`, Test `tests/level_2_test.gd`): ein Kistenrätsel
+  in zwei Hälften. (1) Eine Kiste steckt in einer Nische, in die die Heldin nicht passt: herausziehen, an die
+  380 px hohe Mauer schieben, über die Kiste hinauf (ohne Kiste ist die Mauer nicht zu schaffen, geprüft).
+  (2) Oben steht eine zweite Kiste; die Platte für das Tor liegt unten dahinter: Kiste über die Kante schieben,
+  sie landet am Mauerfuß neben der Platte und wird auf die Platte gezogen. Zwischen Mauer und gelandeter
+  Kiste bleiben 57 px - wer genau dort hinunterspringt, kann auch schieben. Vorschau: `docs/preview/level_2_vorhof.gif`.
+- Levelwechsel: nach dem Ziel führt Enter (Pad: Start) ins nächste Level (`next_level` in `level_base.gd`);
+  F1 schaltet 1-1 → 1-2 → Testbahn durch.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.
