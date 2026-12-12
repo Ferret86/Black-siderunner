@@ -295,19 +295,13 @@ func _clock() -> String:
 
 
 func _draw() -> void:
-	var line := LevelArt.LINE
 	for rect in spikes:
-		# bone-white thorns of stone
-		var count := maxi(int(rect.size.x / 20.0), 1)
+		# stone thorns, one picture for about every 84 pixels
+		var art := LevelArt.picture("spikes")
+		var count := maxi(roundi(rect.size.x / 84.0), 1)
 		var wide := rect.size.x / count
 		for i in count:
-			var left := rect.position.x + wide * i
-			var tip := Vector2(left + wide * 0.5, rect.position.y)
-			draw_colored_polygon(PackedVector2Array([Vector2(left, rect.end.y), tip, Vector2(left + wide, rect.end.y)]),
-					Color(0.93, 0.9, 0.82))
-			draw_colored_polygon(PackedVector2Array([Vector2(left + wide * 0.5, rect.end.y), tip, Vector2(left + wide, rect.end.y)]),
-					Color(0.66, 0.64, 0.62))
-			draw_polyline(PackedVector2Array([Vector2(left, rect.end.y), tip, Vector2(left + wide, rect.end.y)]), line, 2.5)
+			draw_texture_rect(art, Rect2(rect.position.x + wide * i - 2.0, rect.end.y - 45.0, wide + 4.0, 49.0), false)
 	for i in crumbles.size():
 		# a cracked slab: it shakes under her, then drops and fades
 		var rect := crumbles[i]
@@ -322,68 +316,28 @@ func _draw() -> void:
 			alpha = clampf(1.0 - gone * 2.5, 0.0, 1.0)
 			if alpha <= 0.0:
 				continue
-		var slab := Rect2(rect.position + off, rect.size)
-		draw_rect(slab, Color(0.72, 0.64, 0.5, alpha))
-		draw_rect(Rect2(slab.position, Vector2(slab.size.x, 7)), Color(0.86, 0.79, 0.62, alpha))
-		draw_rect(Rect2(slab.position.x, slab.end.y - 8.0, slab.size.x, 8.0), Color(0.52, 0.45, 0.37, alpha))
-		for k in 3:
-			var x := slab.position.x + slab.size.x * (0.25 + 0.25 * k)
-			draw_polyline(PackedVector2Array([Vector2(x, slab.position.y), Vector2(x - 7, slab.position.y + slab.size.y * 0.45),
-					Vector2(x + 5, slab.end.y)]), Color(line, alpha), 2.5)
-		draw_rect(slab, Color(line, alpha), false, 3.0)
+		draw_texture_rect(LevelArt.picture("slab"), Rect2(rect.position + off + Vector2(-2, -2), rect.size + Vector2(4, 6)),
+				false, Color(1, 1, 1, alpha))
 	for point in anchors:
-		# a brass ring on a stone bracket
-		draw_rect(Rect2(point + Vector2(-9, -34), Vector2(18, 24)), LevelArt.STONE_DARK)
-		draw_rect(Rect2(point + Vector2(-9, -34), Vector2(18, 24)), line, false, 2.5)
-		draw_arc(point, 13.0, 0.0, TAU, 28, line, 9.0)
-		draw_arc(point, 13.0, 0.0, TAU, 28, LevelArt.GOLD, 5.0)
-		draw_arc(point, 13.0, PI * 1.1, PI * 1.6, 8, Color(1.0, 0.93, 0.66), 2.5)
+		# a brass ring on a stone bracket; the ring's middle is the anchor
+		draw_texture_rect(LevelArt.picture("ring"), Rect2(point - Vector2(30, 66), Vector2(60, 90)), false)
 	for i in doors.size():
-		# a stone gate with a golden sign
-		var rect := Rect2(doors[i].position + Vector2(0.0, -doors[i].size.y * _door_open[i]), doors[i].size)
-		draw_rect(rect, LevelArt.STONE_DARK)
-		draw_rect(Rect2(rect.position, Vector2(rect.size.x * 0.35, rect.size.y)), LevelArt.STONE)
-		var y := rect.position.y + 60.0
-		while y < rect.end.y - 10.0:
-			draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), LevelArt.MORTAR, 2.0)
-			y += 60.0
-		draw_circle(rect.get_center(), 11.0, line)
-		draw_circle(rect.get_center(), 8.0, LevelArt.GOLD)
-		draw_rect(rect, line, false, 3.0)
+		var rect := doors[i]
+		draw_texture_rect(LevelArt.picture("door"), Rect2(rect.get_center().x - 44.0, rect.position.y - rect.size.y * _door_open[i],
+				88.0, rect.size.y), false)
 	for i in plates.size():
-		# a stone slab that stands proud of the floor and sinks under a weight
+		# a stone slab that stands proud of the floor and sinks (and lights up) under a weight
 		var plate: Vector2 = plates[i][0]
-		var high := 4.0 if _plate_down[i] else 12.0
-		var slab := Rect2(plate.x - PLATE_WIDTH * 0.5, plate.y - high, PLATE_WIDTH, high + 2.0)
-		draw_rect(slab, LevelArt.GOLD if _plate_down[i] else Color(0.8, 0.74, 0.6))
-		draw_rect(Rect2(slab.position, Vector2(slab.size.x, 3.0)), Color(1.0, 0.93, 0.66) if _plate_down[i] else Color(0.93, 0.88, 0.74))
-		draw_rect(slab, line, false, 2.5)
+		var high := 12.0 if _plate_down[i] else 24.0
+		draw_texture_rect(LevelArt.picture("plate"), Rect2(plate.x - 50.0, plate.y - high + 3.0, 100.0, high), false,
+				Color(1.35, 1.25, 0.9) if _plate_down[i] else Color.WHITE)
 	for i in checkpoints.size():
-		# a pole with a pennant; it lights up once she has passed it
+		# a pole with a pennant; the red one flies once she has passed it
 		var foot := checkpoints[i]
-		var lit := i <= reached
-		draw_line(foot, foot + Vector2(0, -124), line, 9.0)
-		draw_line(foot, foot + Vector2(0, -122), LevelArt.WOOD, 5.0)
-		var cloth := PackedVector2Array([foot + Vector2(4, -120), foot + Vector2(60, -102), foot + Vector2(4, -84)])
-		draw_colored_polygon(cloth, Color(0.93, 0.3, 0.27) if lit else Color(0.62, 0.62, 0.58))
-		draw_colored_polygon(PackedVector2Array([foot + Vector2(4, -98), foot + Vector2(60, -102), foot + Vector2(4, -84)]),
-				Color(0.72, 0.2, 0.22) if lit else Color(0.48, 0.49, 0.47))
-		cloth.append(cloth[0])
-		draw_polyline(cloth, line, 2.5)
-		draw_circle(foot + Vector2(0, -126), 6.0, line)
-		draw_circle(foot + Vector2(0, -126), 4.0, LevelArt.GOLD)
+		draw_texture_rect(LevelArt.picture("flag_red" if i <= reached else "flag_grey"),
+				Rect2(foot.x - 14.0, foot.y - 148.0, 118.0, 150.0), false)
 	if goal != Vector2.INF:
-		# the gate of the ruin: two pillars, a lintel, light behind
-		draw_rect(Rect2(goal + Vector2(-56, -216), Vector2(112, 216)), Color(1.0, 0.9, 0.55, 0.55))
-		draw_rect(Rect2(goal + Vector2(-30, -216), Vector2(60, 216)), Color(1.0, 0.97, 0.8, 0.6))
-		for side in [-1.0, 1.0]:
-			var pillar := Rect2(goal + Vector2(side * 70.0 - 14.0, -220.0), Vector2(28, 220))
-			draw_rect(pillar, LevelArt.STONE)
-			draw_rect(Rect2(pillar.position + Vector2(18, 0), Vector2(10, 220)), LevelArt.STONE_DARK)
-			draw_rect(pillar, line, false, 3.0)
-		var lintel := Rect2(goal + Vector2(-100, -250), Vector2(200, 34))
-		draw_rect(lintel, LevelArt.STONE_LIGHT)
-		draw_rect(Rect2(lintel.position + Vector2(0, 22), Vector2(200, 12)), LevelArt.STONE_DARK)
-		draw_rect(lintel, line, false, 3.0)
-		draw_circle(goal + Vector2(0, -233), 9.0, line)
-		draw_circle(goal + Vector2(0, -233), 6.0, LevelArt.GOLD)
+		# the gate of the ruin, light in its opening
+		draw_rect(Rect2(goal + Vector2(-66, -212), Vector2(132, 212)), Color(1.0, 0.9, 0.55, 0.5))
+		draw_rect(Rect2(goal + Vector2(-34, -212), Vector2(68, 212)), Color(1.0, 0.97, 0.8, 0.55))
+		draw_texture_rect(LevelArt.picture("gate"), Rect2(goal + Vector2(-150, -292), Vector2(300, 295)), false)

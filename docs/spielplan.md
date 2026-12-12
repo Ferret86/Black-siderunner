@@ -258,12 +258,15 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Kiste bleiben 57 px - wer genau dort hinunterspringt, kann auch schieben. Vorschau: `docs/preview/level_2_vorhof.gif`.
 - Levelwechsel: nach dem Ziel führt Enter (Pad: Start) ins nächste Level (`next_level` in `level_base.gd`);
   F1 schaltet 1-1 → 1-2 → Testbahn durch.
-- Optik der Level (erste Fassung, Gebiet 1 Dschungelruine): `game/scripts/level_art.gd` zeichnet alles im Code,
-  ohne Bilddateien, in der flächigen Art der Heldin (wenige klare Töne, Licht- und Schattenton, dunkle Kontur):
-  Himmel mit Sonne, ferne Hügel und Stufentempel, zwei Dschungelebenen (bewegen sich langsamer als die Kamera),
-  Mauerwerk mit Moos, Gras, Rissen und Ranken, dahinter Säulen, Farne und Büsche. Bewegliches (Tor, Platte,
-  Stacheln, brüchige Platten, Ringe, Wimpel, Ziel) zeichnet `level_base.gd`, die Kiste `crate.gd`.
+- Optik der Level (Gebiet 1 Dschungelruine): gemalte Bilder in `game/art/level/`, zusammengesetzt von
+  `game/scripts/level_art.gd`. Erzeugt mit Higgsfield (GPT Image 2.6, hohe Qualität, 2K) nach dem Stilbild
+  `docs/preview/stil/stilbild_dschungelruine.png`: 11 Bilder, 22 Credits. Teile: Himmel mit Bergen und Tempel
+  (`sky.jpg`), zwei Dschungelbänder (`jungle_mid.png`, `jungle_near.png`; folgen der Kamera nur zu 30 % bzw.
+  55 %, das nahe ist abgedunkelt, damit die Heldin davor lesbar bleibt), Steinwand (`stone.jpg`, gespiegelt
+  gekachelt), Moosstreifen für offene Oberkanten (`moss.png`), Ranken unter Unterseiten, dahinter Säulen,
+  Bogen und Pflanzen; dazu Kiste, Tor, Druckplatte, Stacheln, Ring, brüchige Platte, Wimpel, Zieltor, Balken.
+  Kacheln entstehen durch Spiegeln, Einzelteile wurden aus Sammelbildern ausgeschnitten.
   Die Kollisionsbox der Heldin ist aus (`Player.show_box`). Die Testbahn bleibt grau.
-  Vorschau: `docs/preview/optik_level_1_start.png`, `…_tor.png`, `…_ziel.png`, `optik_level_2.png`,
+  Vorschau: `docs/preview/optik_level_1_start.jpg`, `…_seil.jpg`, `…_tor.jpg`, `…_ziel.jpg`, `optik_level_2.jpg`,
   `optik_level_1_lauf.gif`. `level_1_uebersicht.png` und die älteren GIFs zeigen noch die grauen Blöcke.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.
