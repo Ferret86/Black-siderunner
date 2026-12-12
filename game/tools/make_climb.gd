@@ -148,13 +148,12 @@ func _initialize() -> void:
 ## back keep running. The body follows the path the game moves it along
 ## (player.gd, STEP_*), so the planted feet stay where they are.
 const STEP_OUT := "res://art/heroine/anims/step.res"
-const STEP_TIME := 0.4
+const STEP_TIME := 0.8
 const STEP_FPS := 60.0
 const PX := 150.0 / 170.0                 # game pixels per centimetre
 const STEP_HEIGHT := 64.0 / PX            # the clip is made for a 64 px step
 const STEP_START := -42.0 / PX            # body centre in front of the step when the stride starts
-const STEP_ADVANCE := 104.0 / PX
-const STEP_DRAG := 0.75                   # as in player.gd
+const STEP_ADVANCE := 88.0 / PX
 const ANKLE := 13.5                       # height of the ankle joint when the foot stands
 
 
@@ -189,10 +188,12 @@ func _make_step(paths: Dictionary) -> void:
 	var ground := -STEP_HEIGHT + ANKLE
 	var plant := l1.z                      # the foot stays where it is set down until the end
 	print("step  left foot in %s  planted at z=%.0f  out %s   right in %s out %s" % [l0, plant, l1, r0, r1])
-	var lead := [[0.0, l0], [0.18, Vector3(l0.x, ANKLE + 16, plant - 30)],
-		[0.32, Vector3(l0.x, ANKLE, plant)], [1.0, Vector3(l1.x, ANKLE, plant)]]
-	# the right foot has pushed off before the step and is dragged up after her
-	var trail := [[0.0, r0], [0.3, Vector3(r0.x, -38, -55)], [0.65, Vector3(r0.x, ANKLE + 12, 0)], [1.0, r1]]
+	var lead := [[0.0, l0], [0.12, Vector3(l0.x, ANKLE + 18, plant - 26)],
+		[0.22, Vector3(l0.x, ANKLE, plant)], [1.0, Vector3(l1.x, ANKLE, plant)]]
+	# the right foot catches her as she brakes, pushes off and is dragged up after her
+	var trail := [[0.0, r0], [0.09, Vector3(r0.x, ground, -34)], [0.27, Vector3(r0.x, ground + 2, -34)],
+		[0.46, Vector3(r0.x, ground + 26, -30)], [0.64, Vector3(r0.x, ANKLE + 12, -10)],
+		[0.82, Vector3(r0.x, ANKLE + 18, (r1.z - 10) * 0.6)], [1.0, r1]]
 
 	var out := Animation.new()
 	out.length = STEP_TIME
@@ -210,10 +211,10 @@ func _make_step(paths: Dictionary) -> void:
 		_apply(run, fposmod(rear_t + run_span * u, run.length))
 		var body := _step_body(u)
 		# sink into the lead leg as it takes the weight, lean into the push
-		var load_up := smoothstep(0.12, 0.42, u) * (1.0 - smoothstep(0.55, 1.0, u))
-		sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + Vector3(0, -15.0 * load_up, 5.0 * load_up))
-		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(21.0) * load_up))
-		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, deg_to_rad(-12.0) * load_up))
+		var load_up := smoothstep(0.05, 0.28, u) * (1.0 - smoothstep(0.5, 0.97, u))
+		sk.set_bone_pose_position(hips, sk.get_bone_pose_position(hips) + Vector3(0, -8.0 * load_up, 6.0 * load_up))
+		_turn(hips, Quaternion(Vector3.RIGHT, deg_to_rad(27.0) * load_up))
+		_turn(sk.find_bone("Head"), Quaternion(Vector3.RIGHT, deg_to_rad(-15.0) * load_up))
 		for s in 2:
 			var side := 1.0 if s == 0 else -1.0
 			var target: Vector3 = _key(lead if s == 0 else trail, u) - body
@@ -229,9 +230,8 @@ func _make_step(paths: Dictionary) -> void:
 
 ## Where the body's feet origin is during the stride, relative to the corner of the step.
 func _step_body(u: float) -> Vector3:
-	var mean := 1.0 - STEP_DRAG * 0.5
-	var along := (u * mean + STEP_DRAG * 0.5 * sin(TAU * u) / TAU) / mean
-	return Vector3(0.0, -STEP_HEIGHT * (1.0 - smoothstep(0.1, 0.75, u)), STEP_START + STEP_ADVANCE * along)
+	return Vector3(0.0, -STEP_HEIGHT * (1.0 - smoothstep(0.2, 0.8, u)),
+			STEP_START + STEP_ADVANCE * Player.step_progress(u))
 
 
 func _apply(a: Animation, t: float) -> void:

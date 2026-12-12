@@ -38,11 +38,13 @@ const CLIMB_TIME := 2.4
 const STEP_MAX := 80.0             # highest step she takes in stride
 const STEP_MIN := 10.0
 const STEP_TRIGGER := 26.0         # gap to the step at which the stride starts
-const STEP_ADVANCE := 104.0        # pixels covered during the stride
-const STEP_DRAG := 0.75            # share of her speed lost at the heaviest point of the push
-const STEP_SPEED_KEPT := 0.85      # speed she leaves the step with
+const STEP_ADVANCE := 88.0         # pixels covered while she heaves herself up
+const STEP_BRAKE := 0.85           # share of her speed she loses as she sets the foot on the step
+const STEP_BRAKE_END := 0.15       # share of the move after which she is at her slowest
+const STEP_REGAIN := 0.3           # share of her speed she wins back once she is up
+const STEP_REGAIN_START := 0.7
 const STEP_SLOWEST := 300.0        # a stride from a slow approach is still done at this speed
-const STEP_CLIP_TIME := 0.4
+const STEP_CLIP_TIME := 0.8
 const REGRAB_BLOCK := 0.30
 const HAND_HEIGHT := 62.0          # hands above the body centre while hanging
 
@@ -175,10 +177,26 @@ func _ground(delta: float, dir: float) -> void:
 
 
 ## Starts the stride up a low step when one is right ahead.
-## Share of the stride's distance covered after the share [param u] of its time.
+## Her speed during the move as a share of the speed she came in with.
+static func step_pace(u: float) -> float:
+	return 1.0 - STEP_BRAKE * smoothstep(0.0, STEP_BRAKE_END, u) \
+			+ STEP_REGAIN * smoothstep(STEP_REGAIN_START, 1.0, u)
+
+
+## Area under smoothstep(from, to, x) for x up to u.
+static func _eased_area(from: float, to: float, u: float) -> float:
+	var t := clampf((u - from) / (to - from), 0.0, 1.0)
+	return (to - from) * (t * t * t - t * t * t * t * 0.5) + maxf(u - to, 0.0)
+
+
+static func _step_distance(u: float) -> float:
+	return u - STEP_BRAKE * _eased_area(0.0, STEP_BRAKE_END, u) \
+			+ STEP_REGAIN * _eased_area(STEP_REGAIN_START, 1.0, u)
+
+
+## Share of the move's distance covered after the share [param u] of its time.
 static func step_progress(u: float) -> float:
-	var mean := 1.0 - STEP_DRAG * 0.5
-	return (u * mean + STEP_DRAG * 0.5 * sin(TAU * u) / TAU) / mean
+	return _step_distance(u) / _step_distance(1.0)
 
 
 func _try_step(dir: float) -> bool:
@@ -204,7 +222,7 @@ func _try_step(dir: float) -> bool:
 	_step_from = global_position
 	_step_rise = rise + 1.0
 	_step_speed = maxf(absf(velocity.x), STEP_SLOWEST)
-	_step_time = STEP_ADVANCE / (_step_speed * (1.0 - STEP_DRAG * 0.5))
+	_step_time = STEP_ADVANCE / (_step_speed * _step_distance(1.0))
 	_step_t = 0.0
 	state = State.STEP
 	return true
@@ -213,12 +231,8 @@ func _try_step(dir: float) -> bool:
 func _step(delta: float) -> void:
 	_step_t = minf(_step_t + delta / _step_time, 1.0)
 	global_position = _step_from + Vector2(facing * STEP_ADVANCE * step_progress(_step_t),
-			-_step_rise * smoothstep(0.1, 0.75, _step_t))
-	# she enters at full speed, is slowest while she presses herself up, and picks up again
-	var pace := 1.0 - STEP_DRAG * 0.5 + STEP_DRAG * 0.5 * cos(TAU * _step_t)
-	velocity = Vector2(facing * _step_speed * pace, 0.0)
-	if _step_t >= 1.0:
-		velocity.x = facing * _step_speed * STEP_SPEED_KEPT
+			-_step_rise * smoothstep(0.2, 0.8, _step_t))
+	velocity = Vector2(facing * _step_speed * step_pace(_step_t), 0.0)
 	if _step_t >= 1.0:
 		state = State.GROUND
 
