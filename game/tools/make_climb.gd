@@ -186,6 +186,10 @@ func _make_step(paths: Dictionary) -> void:
 	var l1 := _pos("LeftFoot") + body1
 	var r1 := _pos("RightFoot") + body1
 	var ground := -STEP_HEIGHT + ANKLE
+	# The run can be in any phase when the step begins. Start with the feet close under
+	# her, the left one just lifted, so that no leg has to snap forward from far behind.
+	l0 = Vector3(l0.x, ground + 14.0, body0.z - 8.0)
+	r0 = Vector3(r0.x, ground, body0.z + 20.0)
 	var plant := l1.z                      # the foot stays where it is set down until the end
 	print("step  left foot in %s  planted at z=%.0f  out %s   right in %s out %s" % [l0, plant, l1, r0, r1])
 	# the left foot is lifted in plain sight and set down right at the edge
