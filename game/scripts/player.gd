@@ -79,6 +79,7 @@ const PUSH_BRACE := 70.0            # pixels before a crate at which she starts 
 const HURT_TIME := 0.6             # how long a hit throws her before she starts again
 const HURT_THROW := Vector2(240.0, -560.0)
 
+static var show_box := false         # draw the collision box in the colour of her state (for testing)
 var state: State = State.AIR
 var facing := 1
 
@@ -725,6 +726,8 @@ func _anim_name() -> String:
 
 # ---------------------------------------------------------------- placeholder look
 func _draw() -> void:
+	if not show_box:
+		return
 	var colors := {
 		State.GROUND: Color(0.78, 0.8, 0.84), State.AIR: Color(0.62, 0.72, 0.9),
 		State.LEDGE: Color(0.95, 0.8, 0.45), State.CLIMB: Color(0.95, 0.8, 0.45),

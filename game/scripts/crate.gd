@@ -76,8 +76,18 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
+	# planks in a frame with a brace, in three tones and a dark contour
 	var half := SIZE * 0.5
-	draw_rect(Rect2(-half, -half, SIZE, SIZE), COLOR)
-	draw_rect(Rect2(-half, -half, SIZE, SIZE), COLOR.darkened(0.4), false, 5.0)
-	draw_line(Vector2(-half, -half), Vector2(half, half), COLOR.darkened(0.4), 5.0)
-	draw_line(Vector2(-half, half), Vector2(half, -half), COLOR.darkened(0.4), 5.0)
+	var box := Rect2(-half, -half, SIZE, SIZE)
+	draw_rect(box, LevelArt.WOOD)
+	for i in range(1, 4):
+		draw_line(Vector2(-half + SIZE * i / 4.0, -half), Vector2(-half + SIZE * i / 4.0, half), LevelArt.WOOD_DARK, 2.0)
+	draw_line(Vector2(-half + 8, half - 8), Vector2(half - 8, -half + 8), LevelArt.LINE, 15.0)
+	draw_line(Vector2(-half + 8, half - 8), Vector2(half - 8, -half + 8), LevelArt.WOOD_LIGHT, 10.0)
+	for side in [[-half, -half, SIZE, 12.0], [-half, half - 12.0, SIZE, 12.0], [-half, -half, 12.0, SIZE], [half - 12.0, -half, 12.0, SIZE]]:
+		var bar := Rect2(side[0], side[1], side[2], side[3])
+		draw_rect(bar, LevelArt.WOOD_LIGHT if bar.position.y < 0.0 and bar.size.y < 20.0 else LevelArt.WOOD_DARK.lightened(0.25))
+		draw_rect(bar, LevelArt.LINE, false, 2.0)
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		draw_circle(corner * (half - 6.0), 2.5, LevelArt.LINE)
+	draw_rect(box, LevelArt.LINE, false, 3.0)

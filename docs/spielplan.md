@@ -209,7 +209,7 @@ Noch offen:
 
 ## 4b. Erstes Level (Graubox)
 
-`game/scenes/level_1.tscn` – „1-1 Der Weg zur Ruine“, nur graue Platzhalter. Startet als Hauptszene;
+`game/scenes/level_1.tscn` – „1-1 Der Weg zur Ruine“. Startet als Hauptszene;
 F1 wechselt zur Testbahn. Übersicht: `docs/preview/level_1_uebersicht.png`.
 
 Reihenfolge: Laufen und Stufen → harmloser Graben → offene Lücke → Stacheln → zwei Kanten → Seil über der Grube
@@ -258,4 +258,12 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Kiste bleiben 57 px - wer genau dort hinunterspringt, kann auch schieben. Vorschau: `docs/preview/level_2_vorhof.gif`.
 - Levelwechsel: nach dem Ziel führt Enter (Pad: Start) ins nächste Level (`next_level` in `level_base.gd`);
   F1 schaltet 1-1 → 1-2 → Testbahn durch.
+- Optik der Level (erste Fassung, Gebiet 1 Dschungelruine): `game/scripts/level_art.gd` zeichnet alles im Code,
+  ohne Bilddateien, in der flächigen Art der Heldin (wenige klare Töne, Licht- und Schattenton, dunkle Kontur):
+  Himmel mit Sonne, ferne Hügel und Stufentempel, zwei Dschungelebenen (bewegen sich langsamer als die Kamera),
+  Mauerwerk mit Moos, Gras, Rissen und Ranken, dahinter Säulen, Farne und Büsche. Bewegliches (Tor, Platte,
+  Stacheln, brüchige Platten, Ringe, Wimpel, Ziel) zeichnet `level_base.gd`, die Kiste `crate.gd`.
+  Die Kollisionsbox der Heldin ist aus (`Player.show_box`). Die Testbahn bleibt grau.
+  Vorschau: `docs/preview/optik_level_1_start.png`, `…_tor.png`, `…_ziel.png`, `optik_level_2.png`,
+  `optik_level_1_lauf.gif`. `level_1_uebersicht.png` und die älteren GIFs zeigen noch die grauen Blöcke.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.
