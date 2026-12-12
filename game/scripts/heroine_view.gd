@@ -299,8 +299,8 @@ func _swing_body() -> void:
 	_bend("RightLeg", _tuck * 1.0 + front * 0.2)
 
 
-## Shoving a crate: the leading shoulder pressed against it, back rounded, head
-## kept down and still, and short heavy steps with the feet far behind the body.
+## Shoving a crate: the leading shoulder pressed against it, back rounded, her
+## face turned to the viewer and held still, and short heavy steps with the feet far behind the body.
 func _push_pose() -> void:
 	var w := _push_weight()
 	# her eyes stay on the work: the head does not follow the clip's looking about
@@ -314,8 +314,16 @@ func _push_pose() -> void:
 	# the chest turns to the viewer, which brings the far shoulder to the front
 	for n in ["Spine", "Spine01", "Spine02"]:
 		_turn_bone(n, Vector3.UP, -PUSH_TWIST * _push_side * w)
-	_turn_bone("neck", Vector3.UP, PUSH_TWIST * 1.5 * _push_side * w)
-	_bend("Head", 0.1 * w)
+	# her face stays turned to the viewer, the head held up against the lean
+	_bend("neck", 0.28 * w)
+	_bend("Head", 0.42 * w)
+	var head := _skeleton.find_bone("Head")
+	if head >= 0:
+		var to_skel := (_skeleton.global_transform.basis.inverse()).orthonormalized()
+		var looks := _skeleton.get_bone_global_pose(head).basis.orthonormalized() \
+				* (_skeleton.get_bone_global_rest(head).basis.orthonormalized().inverse() * Vector3.BACK)
+		var wanted := to_skel * Vector3(_push_side * 0.35, -0.1, 1.0).normalized()
+		_aim(head, looks, looks.normalized().slerp(wanted.normalized(), w))
 	var near := 1 if _target_yaw > 0.0 else 0
 	var floor_y := (get_parent() as Node2D).global_position.y + _base_y + PIXEL_HEIGHT * 0.5
 	for leg in 2:
@@ -345,8 +353,8 @@ func _push_pose() -> void:
 				+ Vector2(joint.x, -(joint.y - MODEL_HEIGHT * 0.5)) * PIXEL_HEIGHT / MODEL_HEIGHT)
 		_push_fix += (_push_hands.x - _push_side * PUSH_SHOULDER - at2.x) * 0.5
 	# the leading arm is folded against the crate, the other hand presses beside it
-	_reach(1 - near, _push_hands + Vector2(0.0, -14.0), -0.1, Vector3(0.6 if near == 1 else -0.6, -1.0, -0.2), w)
-	_reach(near, _push_hands + Vector2(0.0, 12.0), 0.1, Vector3(-0.5 if near == 1 else 0.5, -1.0, -0.3), w)
+	_reach(1 - near, _push_hands + Vector2(0.0, 16.0), -0.1, Vector3(0.3 if near == 1 else -0.3, -0.7, -1.0), w)
+	_reach(near, _push_hands + Vector2(0.0, 4.0), 0.1, Vector3(-0.4 if near == 1 else 0.4, -0.8, -0.8), w)
 
 
 ## Moves one leg (0 left, 1 right) so that the ankle lies on a point given in
