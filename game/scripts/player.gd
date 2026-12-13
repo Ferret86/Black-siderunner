@@ -76,8 +76,9 @@ const ROPE_JUMP := Vector2(140.0, -520.0)
 const ROPE_REGRAB_BLOCK := 0.45
 
 const PUSH_BRACE := 70.0            # pixels before a crate at which she starts to brace against it
-const HURT_TIME := 0.6             # how long a hit throws her before she starts again
-const HURT_THROW := Vector2(240.0, -560.0)
+const HURT_TIME := 1.0             # how long a hit throws her before she starts again
+const HURT_THROW := Vector2(220.0, -720.0)
+const HURT_FLIGHT := 0.46          # seconds the tumbling clip takes: about her time in the air
 
 static var show_box := false         # draw the collision box in the colour of her state (for testing)
 var state: State = State.AIR
@@ -149,12 +150,16 @@ func hit(from_x: float) -> void:
 	respawn(global_position)
 	hurt = HURT_TIME
 	var away := signf(global_position.x - from_x)
+	if away != 0.0:
+		facing = -int(away)          # she is thrown backwards and lands on her back
 	velocity = Vector2((away if away != 0.0 else -float(facing)) * HURT_THROW.x, HURT_THROW.y)
 
 
 func respawn(at: Vector2) -> void:
 	_set_crouched(false)
 	hurt = 0.0
+	if _view:
+		_view.reset_pose()
 	global_position = at
 	velocity = Vector2.ZERO
 	_anchor = null
@@ -225,7 +230,8 @@ func _physics_process(delta: float) -> void:
 	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	# a hit shows: she flashes red while she is thrown
 	_view.modulate = Color(1.0, 0.45, 0.4) if hurt > 0.0 and fmod(hurt, 0.16) > 0.08 else Color.WHITE
-	_view.update_view(_anim_name(), facing, delta, _step_time if state == State.STEP else CLIMB_TIME)
+	_view.update_view(_anim_name(), facing, delta,
+			HURT_FLIGHT if hurt > 0.0 else (_step_time if state == State.STEP else CLIMB_TIME))
 	if hook_at:
 		_line.hold(hook_at.global_position, _view.rope_grip(), (_rope_len + HeroineView.HOOK_HANDS.y) if hooked else 0.0)
 	else:
@@ -710,6 +716,8 @@ func _show_ledge() -> void:
 
 
 func _anim_name() -> String:
+	if hurt > 0.0:
+		return "down" if is_on_floor() and velocity.y >= 0.0 and hurt < HURT_TIME - 0.1 else "hurt"
 	match state:
 		State.GROUND: return "run" if absf(velocity.x) > 30.0 else "idle"
 		State.AIR: return "jump" if velocity.y < 0.0 else "fall"

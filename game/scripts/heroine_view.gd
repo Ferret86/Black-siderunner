@@ -7,8 +7,8 @@ extends Node2D
 const MODEL_PATH := "res://art/heroine/heroine.glb"
 const ANIM_DIR := "res://art/heroine/anims"
 ## clips made by tools/extract_anims.gd
-const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "step", "slide", "swing", "ladder", "rope", "push_l", "push_r"]
-const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0, "step": 0.12, "rope": 0.12, "push_l": 0.34, "push_r": 0.34}
+const CLIPS := ["idle", "run", "jump", "fall", "land", "hang", "climb", "step", "slide", "swing", "ladder", "rope", "push_l", "push_r", "hurt", "down"]
+const BLEND := {"idle": 0.24, "run": 0.12, "jump": 0.06, "land": 0.05, "slide": 0.08, "hang": 0.1, "climb": 0.0, "step": 0.12, "rope": 0.12, "push_l": 0.34, "push_r": 0.34, "hurt": 0.05, "down": 0.06}
 const VIEW_SIZE := Vector2i(512, 512)
 const MODEL_HEIGHT := 1.7            # metres
 const PIXEL_HEIGHT := 150.0          # on-screen height of the figure in game pixels
@@ -754,6 +754,13 @@ func update_view(anim: String, facing: int, delta: float, duration := 0.0) -> vo
 	_follow_ledge(delta, facing)
 
 
+## Starting again somewhere else: she stands there at once, no pose blends over.
+func reset_pose() -> void:
+	if _anim and _anim.has_animation("game/idle"):
+		_current = "idle"
+		_anim.play("game/idle", 0.0)
+
+
 func _play(anim: String, duration: float) -> void:
 	if _anim == null or anim == _current:
 		return
@@ -765,6 +772,8 @@ func _play(anim: String, duration: float) -> void:
 	var speed := 1.0
 	if (anim == "climb" or anim == "step") and duration > 0.0:
 		speed = _anim.get_animation("game/" + anim).length / duration
+	if anim == "hurt" and duration > 0.0:
+		speed = _anim.get_animation("game/hurt").length / duration
 	if anim == "idle" and was_airborne and _anim.has_animation("game/land"):
 		_anim.play("game/land", BLEND["land"])
 		_anim.queue("game/idle")

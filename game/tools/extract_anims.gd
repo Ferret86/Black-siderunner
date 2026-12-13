@@ -2,10 +2,12 @@ extends SceneTree
 ## Turns the animated GLB files from Meshy into small animation resources.
 ## The GLBs each carry the full mesh and texture again, so only the clips are kept.
 ## Run: godot --headless --path game -s tools/extract_anims.gd -- <folder with the GLBs>
-## Expected files: idle run jump hang slide swing ladder (.glb)
+## Expected files: idle run jump hang slide swing ladder hurt (.glb)
 
 const OUT := "res://art/heroine/anims"
 const STAND_MARGIN := 2.0     # cm above standing hip height that counts as "on the ground"
+const HURT_STAND := 95.0      # cm: hip height the thrown figure starts from
+const HURT_LOW := 45.0        # cm: hip height she has come down to when she meets the ground
 
 
 func _initialize() -> void:
@@ -71,6 +73,32 @@ func _initialize() -> void:
 		var down := _cut(slide, maxf(first - 0.2, 0.0), (first + last) * 0.5)
 		_fix_hips(down, true)
 		_save(down, "slide", false)
+	# hit and thrown into the air ("BeHit_FlyUp"): the flight, in which the game
+	# moves the body, and lying on her back afterwards
+	var hurt := _read(src, "hurt")
+	if hurt:
+		var hips := _hips_track(hurt)
+		var apex_i := 0
+		for k in hurt.track_get_key_count(hips):
+			if hurt.track_get_key_value(hips, k).y > hurt.track_get_key_value(hips, apex_i).y:
+				apex_i = k
+		var ground_i := apex_i
+		while ground_i < hurt.track_get_key_count(hips) - 1 and hurt.track_get_key_value(hips, ground_i).y > HURT_LOW:
+			ground_i += 1
+		var t1 := hurt.track_get_key_time(hips, apex_i)
+		var t2 := hurt.track_get_key_time(hips, ground_i)
+		print("hurt: apex %.2f ground %.2f end %.2f" % [t1, t2, hurt.length])
+		var fly := _cut(hurt, 0.0, t2)
+		var ft := _hips_track(fly)
+		var first: Vector3 = fly.track_get_key_value(ft, 0)
+		for k in fly.track_get_key_count(ft):
+			var time := fly.track_get_key_time(ft, k)
+			var h := lerpf(HURT_STAND, HURT_LOW, smoothstep(t1, t2, time))
+			fly.track_set_key_value(ft, k, Vector3(first.x, h, first.z))
+		_save(fly, "hurt", false)
+		var down := _cut(hurt, t2, hurt.length)
+		_fix_hips(down, true)
+		_save(down, "down", false)
 	# the pull-up onto a ledge ("climb") is built by tools/make_climb.gd
 	quit()
 
