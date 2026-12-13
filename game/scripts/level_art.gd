@@ -18,13 +18,19 @@ const MOSS_TOP := 29.0                               # ... and how far below its
 const COLUMNS := ["column_face", "column_tall", "arch", "column_stump"]
 const PLANTS := ["plant_fern", "plant_monstera", "plant_bush", "plant_palm", "plant_grass", "plant_flowers"]
 
-enum Part { GROUND, BEHIND, SKY, MID, NEAR }
+const CLOUD_PERIOD := 1500.0                         # the clouds repeat after this many pixels
+const CLOUD_DRIFT := 9.0                             # pixels per second
+const FRONT_PERIOD := 2800.0                         # the leaves in front of the camera repeat after this
+const FRONT_SHARE := 1.35                            # they pass faster than the ground
+
+enum Part { GROUND, BEHIND, SKY, MID, NEAR, CLOUDS, RAYS, FRONT }
 
 static var _pictures := {}
 
 var part := Part.GROUND
 var blocks: Array[Rect2] = []
 var span := Rect2()                                  # what the camera can ever show of this layer
+var _time := 0.0
 
 
 ## A picture of the level's look by its file name without the ending.
@@ -52,6 +58,26 @@ static func build(level: Node2D, rects: Array[Rect2]) -> Array:
 		layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 		level.add_child(layer)
 		slow.append([layer, share])
+	for extra in [[Part.CLOUDS, 0.06, -18], [Part.RAYS, 0.55, -15]]:
+		# drifting clouds before the sky, shafts of light before the jungle
+		var layer := LevelArt.new()
+		layer.part = extra[0]
+		var share: float = extra[1]
+		layer.span = Rect2(world.position * share - Vector2(1500, 760), world.size * share + Vector2(3000, 1520))
+		layer.z_index = extra[2]
+		if extra[0] == Part.RAYS:
+			var glow := CanvasItemMaterial.new()
+			glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			layer.material = glow
+		level.add_child(layer)
+		slow.append([layer, share])
+	# big dark leaves and vines right in front of the camera, at the lower and upper rim
+	var front_layer := CanvasLayer.new()
+	front_layer.layer = 1
+	var front := LevelArt.new()
+	front.part = Part.FRONT
+	front_layer.add_child(front)
+	level.add_child(front_layer)
 	for kind in [Part.BEHIND, Part.GROUND]:
 		var node := LevelArt.new()
 		node.part = kind
@@ -69,8 +95,20 @@ static func chance(a: int, b: int) -> float:
 	return float((n ^ (n >> 16)) & 0xffff) / 65535.0
 
 
+func _ready() -> void:
+	set_process(part == Part.CLOUDS or part == Part.RAYS or part == Part.FRONT)
+
+
+func _process(delta: float) -> void:
+	_time += delta
+	queue_redraw()
+
+
 func _draw() -> void:
 	match part:
+		Part.CLOUDS: _draw_clouds()
+		Part.RAYS: _draw_rays()
+		Part.FRONT: _draw_front()
 		Part.GROUND: _draw_ground()
 		Part.BEHIND: _draw_behind()
 		Part.SKY: _draw_sky()
@@ -93,6 +131,66 @@ func _draw_band(name: String, top: float, below: Color, tint := Color.WHITE) -> 
 	draw_texture_rect_region(band, Rect2(span.position.x, top, span.size.x, size.y),
 			Rect2(span.position.x, 1.0, span.size.x, size.y - 2.0), tint)
 	draw_rect(Rect2(span.position.x, top + size.y - 1.0, span.size.x, maxf(span.end.y - top - size.y, 0.0) + 1.0), below * tint)
+
+
+## Small clouds that drift across the painted sky.
+func _draw_clouds() -> void:
+	var drift := fmod(_time * CLOUD_DRIFT, CLOUD_PERIOD)
+	var i := int(floor((span.position.x - CLOUD_PERIOD) / 300.0))
+	while i * 300.0 < span.end.x + CLOUD_PERIOD:
+		var cell := posmod(i, int(CLOUD_PERIOD / 300.0))        # the same clouds again after one period
+		if chance(cell, 61) < 0.5:
+			var at := Vector2(i * 300.0 + drift + 120.0 * chance(cell, 62), span.position.y + 330.0 + 420.0 * chance(cell, 63))
+			var size := 0.35 + 0.5 * chance(cell, 64)
+			for puff in [[-58.0, 8.0, 34.0], [-18.0, -12.0, 46.0], [34.0, -2.0, 40.0], [74.0, 12.0, 26.0]]:
+				draw_circle(at + Vector2(puff[0], puff[1] + 9.0) * size, puff[2] * size, Color(1.0, 0.86, 0.78, 0.45))
+			for puff in [[-58.0, 8.0, 34.0], [-18.0, -12.0, 46.0], [34.0, -2.0, 40.0], [74.0, 12.0, 26.0]]:
+				draw_circle(at + Vector2(puff[0], puff[1]) * size, puff[2] * size, Color(1.0, 0.99, 0.95, 0.6))
+		i += 1
+
+
+## Shafts of sunlight falling through the canopy; they breathe slowly.
+func _draw_rays() -> void:
+	var i := int(floor(span.position.x / 520.0))
+	while i * 520.0 < span.end.x:
+		if chance(i, 71) < 0.6:
+			var x := i * 520.0 + 300.0 * chance(i, 72)
+			var wide := 60.0 + 110.0 * chance(i, 73)
+			var glow := 0.1 + 0.06 * sin(_time * (0.3 + 0.3 * chance(i, 74)) + i * 1.7)
+			var top := Color(1.0, 0.94, 0.66, glow)
+			var end := Color(1.0, 0.94, 0.66, 0.0)
+			# from the canopy down: above the trees there is nothing they could fall through
+			draw_polygon(PackedVector2Array([Vector2(x, -330.0), Vector2(x + wide, -330.0), Vector2(x + wide * 1.6 - 250.0, 380.0),
+					Vector2(x - 250.0, 380.0)]), PackedColorArray([end, end, top, top]))
+			draw_polygon(PackedVector2Array([Vector2(x - 250.0, 380.0), Vector2(x + wide * 1.6 - 250.0, 380.0),
+					Vector2(x + wide * 1.8 - 320.0, 580.0), Vector2(x - 320.0, 580.0)]), PackedColorArray([top, top, end, end]))
+		i += 1
+
+
+## Leaves and vines between the camera and the level: dark, at the rims of the
+## picture only, and passing faster than the ground. They sway a little.
+func _draw_front() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var screen := get_viewport().get_visible_rect().size
+	var scroll := cam.get_screen_center_position().x * FRONT_SHARE
+	var dark := Color(0.05, 0.16, 0.15)
+	for i in 9:
+		var low := i % 3 != 2                             # two of three stand at the lower rim, one hangs from above
+		var art := picture(["plant_monstera", "plant_fern", "plant_palm"][i % 3] if low else "vine_%d" % (i % 4))
+		var x := fposmod(FRONT_PERIOD * (i + chance(i, 81) * 0.7) / 9.0 - scroll, FRONT_PERIOD) - 500.0
+		if x > screen.x + 500.0:
+			continue
+		var size := art.get_size() / PIXELS * (2.4 if low else 1.5)
+		var sway := 0.035 * sin(_time * (0.5 + 0.4 * chance(i, 82)) + i * 2.1)
+		if low:
+			draw_set_transform(Vector2(x, screen.y + size.y * (0.42 + 0.2 * chance(i, 83))), sway)
+			draw_texture_rect(art, Rect2(Vector2(-size.x * 0.5, -size.y), size), false, dark)
+		else:
+			draw_set_transform(Vector2(x, -20.0), sway * 1.5)
+			draw_texture_rect(art, Rect2(Vector2(-size.x * 0.5, 0.0), size), false, dark)
+	draw_set_transform(Vector2.ZERO)
 
 
 # ---------------------------------------------------------------- the ground

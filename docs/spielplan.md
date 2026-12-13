@@ -267,6 +267,8 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Bogen und Pflanzen; dazu Kiste, Tor, Druckplatte, Stacheln, Ring, brüchige Platte, Wimpel, Zieltor, Balken.
   Kacheln entstehen durch Spiegeln, Einzelteile wurden aus Sammelbildern ausgeschnitten.
   Die Kollisionsbox der Heldin ist aus (`Player.show_box`). Die Testbahn bleibt grau.
+  Dazu ohne weitere Bilder, nur im Code: dunkle Blätter und Ranken im Vordergrund (ziehen schneller als die Bahn
+  vorbei und wiegen leicht), ziehende Wolken und atmende Lichtstrahlen im Blätterdach.
   Vorschau: `docs/preview/optik_level_1_start.jpg`, `…_seil.jpg`, `…_tor.jpg`, `…_ziel.jpg`, `optik_level_2.jpg`,
   `optik_level_1_lauf.gif`. `level_1_uebersicht.png` und die älteren GIFs zeigen noch die grauen Blöcke.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.

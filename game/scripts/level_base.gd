@@ -120,6 +120,7 @@ func _ready() -> void:
 	add_child(player)
 
 	var layer := CanvasLayer.new()
+	layer.layer = 2                          # above the leaves in front of the camera
 	_hud = Label.new()
 	_hud.position = Vector2(24, 16)
 	_hud.add_theme_font_size_override("font_size", 22)
