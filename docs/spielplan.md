@@ -262,8 +262,8 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   `game/scripts/level_art.gd`. Erzeugt mit Higgsfield (GPT Image 2.6, hohe Qualität, 2K) nach dem Stilbild
   `docs/preview/stil/stilbild_dschungelruine.png`: 11 Bilder, 22 Credits. Teile: Himmel mit Bergen und Tempel
   (`sky.jpg`), zwei Dschungelbänder (`jungle_mid.png`, `jungle_near.png`; folgen der Kamera nur zu 30 % bzw.
-  55 %, das nahe ist abgedunkelt, damit die Heldin davor lesbar bleibt), Steinwand (`stone.jpg`, gespiegelt
-  gekachelt), Moosstreifen für offene Oberkanten (`moss.png`), Ranken unter Unterseiten, dahinter Säulen,
+  55 %, das nahe ist abgedunkelt; über allem hinter dem Boden liegt ein Dunstschleier und die Heldin wirft
+  einen Schatten, damit sie lesbar bleibt), Steinwand (`stone.jpg`, kachelt nahtlos), Moosstreifen für offene Oberkanten (`moss.png`), Ranken unter Unterseiten, dahinter Säulen,
   Bogen und Pflanzen; dazu Kiste, Tor, Druckplatte, Stacheln, Ring, brüchige Platte, Wimpel, Zieltor, Balken.
   Kacheln entstehen durch Spiegeln, Einzelteile wurden aus Sammelbildern ausgeschnitten.
   Die Kollisionsbox der Heldin ist aus (`Player.show_box`). Die Testbahn bleibt grau.

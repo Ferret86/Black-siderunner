@@ -726,6 +726,13 @@ func _anim_name() -> String:
 
 # ---------------------------------------------------------------- placeholder look
 func _draw() -> void:
+	if is_on_floor() and state != State.LEDGE and state != State.CLIMB:
+		# her shadow on the ground
+		var feet := _collider.position + Vector2(0.0, _shape.size.y * 0.5)
+		draw_set_transform(feet, 0.0, Vector2(1.0, 0.22))
+		draw_circle(Vector2.ZERO, 40.0, Color(0.02, 0.08, 0.06, 0.28))
+		draw_circle(Vector2.ZERO, 26.0, Color(0.02, 0.08, 0.06, 0.22))
+		draw_set_transform(Vector2.ZERO)
 	if not show_box:
 		return
 	var colors := {

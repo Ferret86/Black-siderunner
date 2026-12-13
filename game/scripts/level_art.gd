@@ -191,3 +191,9 @@ func _draw_behind() -> void:
 					draw_texture_rect(art, Rect2(foot - Vector2(size.x * 0.5, size.y), size), false,
 							Color(0.8, 0.88, 0.9) if pick < 0.2 else Color(0.78, 0.88, 0.88))
 			x += 140.0
+	# a veil of haze over everything behind the ground: she and the things she
+	# deals with stand out against it
+	var world := Rect2()
+	for i in blocks.size():
+		world = blocks[i] if i == 0 else world.merge(blocks[i])
+	draw_rect(world.grow(3000.0), Color(0.8, 0.93, 0.9, 0.2))
