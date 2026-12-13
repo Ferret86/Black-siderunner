@@ -101,6 +101,9 @@ var _step_from := Vector2.ZERO
 var _step_rise := 0.0
 var _step_speed := 0.0
 var _anchor: Node2D
+const CAM_OFFSET := Vector2(0, -120)
+var _cam: Camera2D
+var _cam_hold := Vector2.ZERO        # where the view stays while a hit throws her
 var hurt := 0.0                      # seconds left of being thrown by a hit; she cannot act
 var _held: Crate                     # the crate she has hold of (grab key)
 var _thrown_at: Node2D             # the anchor the hook is flying to
@@ -133,12 +136,12 @@ func _ready() -> void:
 	_line = GrappleLine.new()
 	add_child(_line)
 
-	var cam := Camera2D.new()
-	cam.position = Vector2(0, -120)
-	cam.position_smoothing_enabled = true
-	cam.position_smoothing_speed = 7.0
-	add_child(cam)
-	cam.make_current()
+	_cam = Camera2D.new()
+	_cam.position = CAM_OFFSET
+	_cam.position_smoothing_enabled = true
+	_cam.position_smoothing_speed = 7.0
+	add_child(_cam)
+	_cam.make_current()
 
 
 func state_name() -> String:
@@ -149,6 +152,7 @@ func state_name() -> String:
 func hit(from_x: float) -> void:
 	respawn(global_position)
 	hurt = HURT_TIME
+	_cam_hold = global_position + CAM_OFFSET
 	var away := signf(global_position.x - from_x)
 	if away != 0.0:
 		facing = -int(away)          # she is thrown backwards and lands on her back
@@ -230,6 +234,8 @@ func _physics_process(delta: float) -> void:
 	_view.set_motion(velocity, is_on_floor() and (state == State.GROUND or state == State.SWING), delta)
 	# a hit shows: she flashes red while she is thrown
 	_view.modulate = Color(1.0, 0.45, 0.4) if hurt > 0.0 and fmod(hurt, 0.16) > 0.08 else Color.WHITE
+	# the view does not follow the throw: the picture stays calm while she tumbles
+	_cam.global_position = _cam_hold if hurt > 0.0 else global_position + CAM_OFFSET
 	_view.update_view(_anim_name(), facing, delta,
 			HURT_FLIGHT if hurt > 0.0 else (_step_time if state == State.STEP else CLIMB_TIME))
 	if hook_at:

@@ -243,7 +243,7 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Autor fehlt noch. Vorschau: `docs/preview/heldin_ziehen.gif`.
 - Stacheln (erste Falle aus Gebiet 1): Liste `spikes` in `level_base.gd`; Berühren kostet einen Sturz und
   setzt zum Kontrollpunkt zurück. Vorschau: `docs/preview/level_1_stacheln.gif`.
-- Treffer-Reaktion: `Player.hit()` wirft sie rückwärts vom Hindernis weg (1,0 s ohne Steuerung, rotes Blinken), erst
+- Treffer-Reaktion: `Player.hit()` wirft sie rückwärts vom Hindernis weg (1,0 s ohne Steuerung, rotes Blinken, die Kamera bleibt so lange stehen), erst
   danach folgt der Neustart. Animation: Meshy-Clip „BeHit_FlyUp“ (8 Credits), von `tools/extract_anims.gd` zerlegt in
   `hurt` (Flug, auf die Flugzeit im Spiel gestaucht) und `down` (auf dem Rücken liegen).
   Vorschau: `docs/preview/level_1_treffer.gif`.
