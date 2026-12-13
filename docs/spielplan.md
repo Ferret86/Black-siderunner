@@ -215,7 +215,7 @@ F1 wechselt zur Testbahn. Übersicht: `docs/preview/level_1_uebersicht.png`.
 Reihenfolge: Laufen und Stufen → harmloser Graben → offene Lücke → Stacheln → zwei Kanten → Seil über der Grube
 (schwingen) → langes Seil an der Klippe (klettern) → ein Hakenring über einer harmlosen Senke →
 Druckplatte, Kiste und Tor → Schlucht mit zwei Hakenringen → zwei brüchige Platten → Ziel.
-Sieben Kontrollpunkte; R setzt zum letzten zurück (Kisten kehren an ihren Platz zurück); Uhr und Sturzzähler laufen mit.
+Acht Kontrollpunkte; R setzt zum letzten zurück (Kisten kehren an ihren Platz zurück); Uhr und Sturzzähler laufen mit.
 
 Rätselbausteine (erstes Element aus Gebiet 1): Kiste (`game/scripts/crate.gd`, wird durch Dagegenlaufen
 geschoben), Druckplatte und Tor (in `level_base.gd`). Das Tor ist offen, solange sie oder eine Kiste auf
@@ -243,6 +243,10 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Autor fehlt noch. Vorschau: `docs/preview/heldin_ziehen.gif`.
 - Stacheln (erste Falle aus Gebiet 1): Liste `spikes` in `level_base.gd`; Berühren kostet einen Sturz und
   setzt zum Kontrollpunkt zurück. Vorschau: `docs/preview/level_1_stacheln.gif`.
+- Erster Gegner: Skorpion (`game/scripts/scorpion.gd`, Liste `scorpions` im Level). Läuft auf seinem Stück Boden
+  hin und her; sieht er die Heldin, bäumt er sich auf (0,45 s Warnung) und sticht nach vorn. Berührung kostet einen
+  Sturz, Kampf gibt es nicht: drüberspringen. Ein gemaltes Bild mit vier Posen (2 Credits), Bewegung im Code.
+  In 1-1 zwischen den beiden Lücken, Kontrollpunkt direkt davor. Vorschau: `docs/preview/level_1_skorpion.gif`.
 - Treffer-Reaktion: `Player.hit()` wirft sie rückwärts vom Hindernis weg (1,0 s ohne Steuerung, rotes Blinken, die Kamera bleibt so lange stehen), erst
   danach folgt der Neustart. Animation: Meshy-Clip „BeHit_FlyUp“ (8 Credits), von `tools/extract_anims.gd` zerlegt in
   `hurt` (Flug, auf die Flugzeit im Spiel gestaucht) und `down` (auf dem Rücken liegen).
@@ -268,8 +272,8 @@ dann muss sie die Kiste zurück auf die Platte schieben.
   Bogen und Pflanzen; dazu Kiste, Tor, Druckplatte, Stacheln, Ring, brüchige Platte, Wimpel, Zieltor, Balken.
   Kacheln entstehen durch Spiegeln, Einzelteile wurden aus Sammelbildern ausgeschnitten.
   Die Kollisionsbox der Heldin ist aus (`Player.show_box`). Die Testbahn bleibt grau.
-  Dazu ohne weitere Bilder, nur im Code: dunkle Blätter und Ranken im Vordergrund (ziehen schneller als die Bahn
-  vorbei und wiegen leicht), ziehende Wolken und atmende Lichtstrahlen im Blätterdach.
+  Dazu ohne weitere Bilder, nur im Code: Blätter und Ranken im Vordergrund in drei Tiefenebenen (`FRONT_LAYERS`:
+  Anteil am Kameraweg 1,14 / 1,4 / 1,85 – je näher, desto schneller, größer und dunkler; alle wiegen leicht), ziehende Wolken und atmende Lichtstrahlen im Blätterdach.
   Vorschau: `docs/preview/optik_level_1_start.jpg`, `…_seil.jpg`, `…_tor.jpg`, `…_ziel.jpg`, `optik_level_2.jpg`,
   `optik_level_1_lauf.gif`. `level_1_uebersicht.png` und die älteren GIFs zeigen noch die grauen Blöcke.
 - Offen:   Fallen und Tiere aus Gebiet 1 sowie Blöcke zum Hochklettern und Waagen fehlen noch.

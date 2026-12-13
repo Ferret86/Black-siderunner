@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_check(gate_opened and gate_shut_again, "the gate opens while she stands on the plate and shuts when she walks on")
 	await _climb_out_of_dip()
 	await _spikes_and_edges()
+	await _scorpion()
 	print("RESULT: %s" % ("ALL PASSED" if failures == 0 else "%d FAILED" % failures))
 	quit(1 if failures > 0 else 0)
 
@@ -48,11 +49,33 @@ func _tap(action: String) -> void:
 	Input.action_release(action)
 
 
+## Walking into the scorpion costs a fall and puts her back at the checkpoint
+## before it; it warns before it stings.
+func _scorpion() -> void:
+	var falls: int = level.falls
+	var warned := false
+	level.reached = 0
+	level._restart()
+	Input.action_press("move_right")
+	for i in 240:
+		await physics_frame
+		if level._scorpions[0].state == Scorpion.State.THREAT:
+			warned = true
+		if level.falls > falls:
+			break
+	Input.action_release("move_right")
+	_check(level.falls == falls + 1 and player.hurt > 0.0, "the scorpion costs a fall and throws her (falls %d)" % (level.falls - falls))
+	_check(warned, "it rears up before it stings")
+	for i in 90:
+		await physics_frame
+	_check(player.global_position.distance_to(Vector2(1790, -67)) < 40.0, "she starts again at the checkpoint before it (at %s)" % player.global_position.round())
+
+
 ## Walking into the spikes costs a fall and puts her back at the checkpoint;
 ## the crate stops at the edge of the terrace and comes back when it is lost.
 func _spikes_and_edges() -> void:
 	var falls: int = level.falls
-	level.reached = 0
+	level.reached = 1
 	player.respawn(Vector2(2900, -67))
 	Input.action_press("move_right")
 	for i in 60:
@@ -68,7 +91,7 @@ func _spikes_and_edges() -> void:
 			"spikes cost a fall and put her back at the checkpoint (falls %d, at %s)" % [level.falls - falls, player.global_position.round()])
 	# standing on a crumbling slab drops her; the slab is back after the restart
 	falls = level.falls
-	level.reached = 6
+	level.reached = 7
 	player.respawn(Vector2(9480, -960 - 67))
 	var dropped := false
 	for i in 200:
@@ -184,6 +207,11 @@ func _play() -> void:
 					for edge: float in [1480.0, 2480.0, 2850.0, 3180.0, 3590.0, 4275.0]:
 						if p.x > edge and p.x < edge + 25.0:
 							jump_frames = 24          # a full jump: the key is held
+					# a scorpion in her way: over it
+					for scorpion: Scorpion in level._scorpions:
+						var gap: float = scorpion.position.x - p.x
+						if absf(scorpion.position.y - (p.y + 66.0)) < 20.0 and gap > 60.0 and gap < 175.0:
+							jump_frames = 24
 					if p.y < -500.0 and p.y > -700.0 and p.x > 5370.0 and p.x < 5500.0:
 						right = false                 # under the long rope: take hold of it
 						up = true

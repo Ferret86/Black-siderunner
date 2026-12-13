@@ -20,8 +20,6 @@ const PLANTS := ["plant_fern", "plant_monstera", "plant_bush", "plant_palm", "pl
 
 const CLOUD_PERIOD := 1500.0                         # the clouds repeat after this many pixels
 const CLOUD_DRIFT := 9.0                             # pixels per second
-const FRONT_PERIOD := 2800.0                         # the leaves in front of the camera repeat after this
-const FRONT_SHARE := 1.35                            # they pass faster than the ground
 
 enum Part { GROUND, BEHIND, SKY, MID, NEAR, CLOUDS, RAYS, FRONT }
 
@@ -167,29 +165,51 @@ func _draw_rays() -> void:
 		i += 1
 
 
-## Leaves and vines between the camera and the level: dark, at the rims of the
-## picture only, and passing faster than the ground. They sway a little.
+## Leaves and vines between the camera and the level, in three depths:
+## the nearer a layer, the faster it passes, the larger and the darker it is.
+## Everything keeps to the rims of the picture and sways a little.
+## Each entry: share of the camera's way, after how many pixels it repeats,
+## how many things, their size, how deep the low ones sink below the rim, tint.
+const FRONT_LAYERS := [
+	[1.14, 2300.0, 11, 1.25, 0.34, Color(0.13, 0.33, 0.27)],
+	[1.4, 2800.0, 9, 2.2, 0.5, Color(0.05, 0.16, 0.15)],
+	[1.85, 4600.0, 6, 3.4, 0.62, Color(0.02, 0.07, 0.08)],
+]
+const FRONT_LOW := [["plant_grass", "plant_fern", "plant_flowers", "plant_bush"], ["plant_monstera", "plant_fern", "plant_palm"],
+		["plant_palm", "plant_monstera"]]
+
+
 func _draw_front() -> void:
 	var cam := get_viewport().get_camera_2d()
 	if cam == null:
 		return
 	var screen := get_viewport().get_visible_rect().size
-	var scroll := cam.get_screen_center_position().x * FRONT_SHARE
-	var dark := Color(0.05, 0.16, 0.15)
-	for i in 9:
-		var low := i % 3 != 2                             # two of three stand at the lower rim, one hangs from above
-		var art := picture(["plant_monstera", "plant_fern", "plant_palm"][i % 3] if low else "vine_%d" % (i % 4))
-		var x := fposmod(FRONT_PERIOD * (i + chance(i, 81) * 0.7) / 9.0 - scroll, FRONT_PERIOD) - 500.0
-		if x > screen.x + 500.0:
-			continue
-		var size := art.get_size() / PIXELS * (2.4 if low else 1.5)
-		var sway := 0.035 * sin(_time * (0.5 + 0.4 * chance(i, 82)) + i * 2.1)
-		if low:
-			draw_set_transform(Vector2(x, screen.y + size.y * (0.42 + 0.2 * chance(i, 83))), sway)
-			draw_texture_rect(art, Rect2(Vector2(-size.x * 0.5, -size.y), size), false, dark)
-		else:
-			draw_set_transform(Vector2(x, -20.0), sway * 1.5)
-			draw_texture_rect(art, Rect2(Vector2(-size.x * 0.5, 0.0), size), false, dark)
+	var centre := cam.get_screen_center_position()
+	for depth in FRONT_LAYERS.size():
+		var layer: Array = FRONT_LAYERS[depth]
+		var share: float = layer[0]
+		var period: float = layer[1]
+		var count: int = layer[2]
+		var big: float = layer[3]
+		var tint: Color = layer[5]
+		var low_art: Array = FRONT_LOW[depth]
+		var salt := 80 + depth * 10
+		# up and down the layers shift a little too, most of all the nearest
+		var lift := clampf(-(centre.y + 400.0) * (share - 1.0) * 0.25, -70.0, 70.0)
+		for i in count:
+			var low := depth == 0 or i % 3 != 2           # the first layer stays low; else one of three hangs from above
+			var art := picture(low_art[i % low_art.size()] if low else "vine_%d" % ((i + depth) % 4))
+			var x := fposmod(period * (i + chance(i, salt + 1) * 0.7) / count - centre.x * share, period) - 700.0
+			if x > screen.x + 700.0:
+				continue
+			var size := art.get_size() / PIXELS * big * ((1.0 if low else 0.62) + 0.25 * chance(i, salt + 4))
+			var sway := 0.035 * sin(_time * (0.5 + 0.4 * chance(i, salt + 2)) + i * 2.1 + depth)
+			if low:
+				draw_set_transform(Vector2(x, screen.y + lift + size.y * (float(layer[4]) + 0.2 * chance(i, salt + 3))), sway)
+				draw_texture_rect(art, Rect2(Vector2(-size.x * 0.5, -size.y), size), false, tint)
+			else:
+				draw_set_transform(Vector2(x, -20.0 + minf(lift, 0.0)), sway * 1.5)
+				draw_texture_rect(art, Rect2(Vector2(-size.x * 0.5, 0.0), size), false, tint)
 	draw_set_transform(Vector2.ZERO)
 
 

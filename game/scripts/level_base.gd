@@ -28,6 +28,7 @@ var crates_kept: Array[int] = []              # indices of crates that stop at a
 var doors: Array[Rect2] = []                  # gates that open while one of their plates is pressed
 var plates := []                              # [point on the ground, index of the door it opens]
 var spikes: Array[Rect2] = []                 # x, y (tips), width, height; touching them costs a fall
+var scorpions := []                           # [left end of its stretch on the ground, length of the stretch]
 var crumbles: Array[Rect2] = []               # slabs that drop away shortly after she steps on them
 var help := ""
 var next_level := ""                          # scene that follows once the goal is reached
@@ -42,6 +43,7 @@ var _door_open: Array[float] = []             # 0 shut .. 1 open
 var _plate_down: Array[bool] = []
 var _crumble_bodies: Array[StaticBody2D] = []
 var _crumble_t: Array[float] = []             # 0 whole; counts up from her first step: shaking, then gone
+var _scorpions: Array[Scorpion] = []
 var _hurt := false                            # she was hit and is being thrown; the restart follows
 var _slow := []                               # backdrop layers: [node, share of the camera's way]
 var _hud: Label
@@ -96,6 +98,11 @@ func _ready() -> void:
 		add_child(body)
 		_crumble_bodies.append(body)
 		_crumble_t.append(0.0)
+	for entry in scorpions:
+		var scorpion := Scorpion.new()
+		scorpion.place(entry[0], entry[1])
+		add_child(scorpion)
+		_scorpions.append(scorpion)
 	for i in crates.size():
 		var point := crates[i]
 		var crate := Crate.new()
@@ -168,11 +175,17 @@ func _physics_process(delta: float) -> void:
 		falls += 1
 		_hurt = true
 		player.hit(_spikes_at(at))
+	elif _scorpion_at(at):
+		falls += 1
+		_hurt = true
+		player.hit(_scorpion_at(at).position.x)
 	elif Input.is_action_just_pressed("restart"):
 		_restart()
 	for crate: Crate in get_tree().get_nodes_in_group("crate"):
 		if crate.global_position.y > kill_y:
 			crate.reset()              # lost in the depths: it is back where it stood
+	for scorpion in _scorpions:
+		scorpion.work(delta, at)
 	_work_doors(delta)
 	_work_crumbles(delta)
 	for i in checkpoints.size():
@@ -191,6 +204,8 @@ func _physics_process(delta: float) -> void:
 
 func _restart() -> void:
 	_hurt = false
+	for scorpion in _scorpions:
+		scorpion.reset()
 	player.respawn(restart_point())
 	for i in crumbles.size():
 		_crumble_t[i] = 0.0
@@ -274,6 +289,15 @@ func _on_spikes(at: Vector2) -> bool:
 		if body.intersects(rect.grow_individual(-4.0, -6.0, -4.0, 0.0)):
 			return true
 	return false
+
+
+## The scorpion that touches her body or stings it, or null.
+func _scorpion_at(at: Vector2) -> Scorpion:
+	var body := Rect2(at - Player.SIZE * 0.5, Player.SIZE).grow(-8.0)
+	for scorpion in _scorpions:
+		if scorpion.hurts(body):
+			return scorpion
+	return null
 
 
 ## The middle of the bed of spikes nearest to her.
